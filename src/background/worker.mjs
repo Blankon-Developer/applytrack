@@ -7,6 +7,7 @@ import { emptyData, lockDurations, mergeData, saveApplication, saveReminder, sta
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
 import { readJobPage } from "../job-boards/capture.mjs";
 import { loadIndeedPostingDetails } from "../job-boards/indeed-posting.mjs";
+import { enrichJobStreetRows } from "../job-boards/jobstreet-posting.mjs";
 import { acceptJobStreetRows, fetchBoardRows } from "../job-boards/board-readers.mjs";
 import { applyPlatformRows } from "../job-boards/platform-sync.mjs";
 import { boards, indeedMyJobs, linkedInStage, platformForUrl, postingId, reconcileScripts } from "../job-boards/platforms.mjs";
@@ -171,6 +172,15 @@ async function runBoardSync({ tabId, platform, retryOnVisit }) {
     return { pending: true, reason: error.message };
   }
   let detailsUnavailable = 0;
+  if (platform === "JobStreet" && rows.jobs.length) {
+    const applications = await serialize(async () => {
+      if ((await activeSession())?.id !== start.id || !await hasAccess(platform)) {
+        throw new Error("ApplyTrack locked or access changed during sync. Try again.");
+      }
+      return (await openData(await readVault())).data.applications;
+    });
+    rows = { ...rows, jobs: await enrichJobStreetRows(rows.jobs, applications) };
+  }
   if (platform === "Indeed" && rows.jobs.length) {
     const pending = await serialize(async () => {
       if ((await activeSession())?.id !== start.id) {

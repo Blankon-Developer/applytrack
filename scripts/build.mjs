@@ -31,7 +31,7 @@ try {
     copy("vault"),
     copy("applications/model.mjs"),
     copy("reminders"),
-    ...["board-readers.mjs", "capture.mjs", "indeed-posting.mjs", "platforms.mjs", "readers.mjs"]
+    ...["board-readers.mjs", "capture.mjs", "indeed-posting.mjs", "jobstreet-posting.mjs", "platforms.mjs", "readers.mjs"]
       .map((name) => copy("job-boards/" + name)),
     ...["dashboard.html", "popup.html", "vault.html", "style.css"].map((name) => copy("ui/" + name, name)),
     copy("ui/interface.mjs"),

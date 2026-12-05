@@ -99,6 +99,38 @@ test("JobStreet capture merges with an applied-jobs timeline", () => {
   assert.equal(data.applications[0].history.length, 2);
 });
 
+test("JobStreet sync fills missing details from matching postings and keeps unavailable salaries empty", async () => {
+  const { enrichJobStreetRows } = await import("../src/job-boards/jobstreet-posting.mjs");
+  const data = emptyData();
+  const rows = ["123", "456", "789"].map((id) => ({
+    isExternal: false, appliedAt: { dateTimeUtc: day },
+    job: { id, title: names.jobTitle, advertiser: { name: names.companyName } },
+  }));
+  sync(data, "JobStreet", { jobs: rows });
+  data.applications[2].employmentType = "Manual";
+  data.applications[2].salary = "Manual salary";
+  const pages = {
+    123: { id: "123", workTypes: { label: "Kontrak/Temporer" }, salary: null },
+    456: { id: "456", workTypes: { label: "Full time" }, salary: { label: "Rp 5.500.000 per month" } },
+  };
+  const requested = [];
+  const fetchPosting = async (url) => {
+    const id = new URL(url).pathname.split("/").at(-1);
+    requested.push(id);
+    return new Response('<script>window.SEEK_REDUX_DATA = ' +
+      JSON.stringify({ jobdetails: { result: { job: pages[id] } } }) + ';</script>');
+  };
+
+  const jobs = await enrichJobStreetRows(rows, data.applications, fetchPosting);
+  assert.equal(sync(data, "JobStreet", { jobs }).updated, 2);
+  assert.deepEqual(requested, ["123", "456"]);
+  assert.deepEqual(data.applications.map(({ employmentType, salary }) => [employmentType, salary]), [
+    ["Kontrak/Temporer", ""], ["Full time", "Rp 5.500.000 per month"], ["Manual", "Manual salary"],
+  ]);
+  assert.equal(sync(data, "JobStreet", { jobs }).unchanged, 3);
+  assert.ok(data.applications.every(({ history }) => history.length === 1));
+});
+
 test("Glints imports a platform application and retains newer progress", () => {
   const data = emptyData();
   const posting = "30c71169-4dc1-4ce4-b526-15d05c6349d1";

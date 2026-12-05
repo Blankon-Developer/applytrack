@@ -509,7 +509,29 @@ try {
       ]) {
         const tabId = await openFixture(url);
         let result;
-        if (platform === "Indeed") {
+        if (platform === "JobStreet") {
+          const { targetInfos } = await browser.call("Target.getTargets");
+          const worker = targetInfos.find(({ type, url }) => type === "service_worker" && url.endsWith("/worker.mjs"));
+          assert.ok(worker);
+          const { sessionId } = await browser.call("Target.attachToTarget", { targetId: worker.targetId, flatten: true });
+          try {
+            const html = '<script>window.SEEK_REDUX_DATA = ' + JSON.stringify({
+              jobdetails: { result: { job: {
+                id: "987", workTypes: { label: "Kontrak/Temporer" }, salary: { label: "Rp 5 juta" },
+              } } },
+            }) + ';</script>';
+            await browser.call("Runtime.evaluate", {
+              expression: "globalThis.fetch = async (url) => new Response(" + JSON.stringify(html) +
+                ", {status: url === 'https://id.jobstreet.com/id/job/987' ? 200 : 404});",
+            }, sessionId);
+            result = await expectOk("sync-board", { platform, tabId });
+            const item = (await expectOk("read")).applications.find(({ externalId }) => externalId === "seek-fixture");
+            assert.equal(item.employmentType, "Kontrak/Temporer");
+            assert.equal(item.salary, "Rp 5 juta");
+          } finally {
+            await browser.call("Target.detachFromTarget", { sessionId });
+          }
+        } else if (platform === "Indeed") {
           const { targetInfos } = await browser.call("Target.getTargets");
           const worker = targetInfos.find(({ type, url }) => type === "service_worker" && url.endsWith("/worker.mjs"));
           assert.ok(worker);
