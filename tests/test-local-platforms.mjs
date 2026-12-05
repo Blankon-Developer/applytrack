@@ -1,0 +1,150 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyPlatformRows } from "../src/job-boards/platform-sync.mjs";
+import { emptyData, saveApplication, validateData } from "../src/applications/model.mjs";
+import { platformForUrl } from "../src/job-boards/platforms.mjs";
+import { fetchBoardRows } from "../src/job-boards/board-readers.mjs";
+
+const day = "2026-11-15T00:00:00.000Z";
+const after = "2026-11-17T00:00:00.000Z";
+const sync = (data, platform, payload, trigger) => applyPlatformRows(data, platform, payload, trigger, after);
+const names = { jobTitle: "Developer", companyName: "Example" };
+
+test("Indeed sync opens My Jobs in the background and cleans up its temporary tab", async (t) => {
+  const originalChrome = globalThis.chrome;
+  t.after(() => { globalThis.chrome = originalChrome; });
+  const tabsOpened = [];
+  const tabsClosed = [];
+  const syncTab = { id: 12, url: "https://myjobs.indeed.com/applied", status: "complete" };
+  const jobs = [{ status: "APPLIED", jobKey: "1234567890abcdef" }];
+  let redirected = false;
+  globalThis.chrome = { tabs: {
+    create: async (options) => { tabsOpened.push(options); return syncTab; },
+    get: async () => redirected ? { ...syncTab, url: "https://secure.indeed.com/auth" } : syncTab,
+    sendMessage: async () => ({ jobs, listRead: true, unknownStatuses: 1 }),
+    remove: async (id) => { tabsClosed.push(id); },
+  } };
+  const regularTab = { id: 4, windowId: 2, url: "https://www.indeed.com/jobs?q=developer" };
+  assert.deepEqual(await fetchBoardRows(regularTab, "Indeed"), { jobs, skipped: 1 });
+  assert.deepEqual(tabsOpened, [{ active: false, windowId: 2, url: syncTab.url }]);
+  assert.deepEqual(tabsClosed, [12]);
+  assert.deepEqual(await fetchBoardRows({ id: 5, url: "https://myjobs.indeed.com/archived" }, "Indeed"), { jobs, skipped: 1 });
+  assert.equal(tabsOpened.length, 1);
+  redirected = true;
+  await assert.rejects(fetchBoardRows(regularTab, "Indeed"), /Sign in to Indeed/);
+  assert.deepEqual(tabsClosed, [12, 12]);
+});
+
+test("LinkedIn captures external clicks, merges Applied and keeps manual changes", () => {
+  const data = emptyData();
+  const job = { id: "123", ...names };
+  assert.equal(sync(data, "LinkedIn", {
+    ...names, jobUrl: "https://www.linkedin.com/jobs/search/?currentJobId=123", clickedApply: true, appliedAt: day,
+  }, "capture").created, 1);
+  assert.equal(data.applications[0].status, "CLICKED_APPLY");
+  assert.equal(sync(data, "LinkedIn", { stage: "applied", jobs: [job] }).updated, 1);
+  assert.equal(data.applications.length, 1);
+  assert.equal(data.applications[0].status, "APPLIED");
+  assert.equal(data.applications[0].history.length, 2);
+  const { id } = data.applications[0];
+  saveApplication(data, { id, status: "INTERVIEW" });
+  assert.equal(sync(data, "LinkedIn", { stage: "applied", jobs: [job] }).conflicts.length, 1);
+  assert.equal(data.applications[0].status, "INTERVIEW");
+});
+
+test("LinkedIn repairs imported dates from an Applied row and preserves them on later undated syncs", () => {
+  const data = emptyData();
+  const job = { id: "321", ...names };
+  sync(data, "LinkedIn", { stage: "applied", jobs: [job] });
+  assert.equal(data.applications[0].appliedAtUnknown, true);
+  sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: "2026-11-16T12:00:00Z", appliedAtApproximate: true }] });
+  assert.equal(data.applications[0].appliedAtApproximate, true);
+  assert.equal(sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: after, appliedAtApproximate: true }] }).unchanged, 1);
+  sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: day }] });
+  assert.equal(data.applications[0].appliedAt, day);
+  assert.equal(data.applications[0].appliedAtUnknown, false);
+  assert.equal(sync(data, "LinkedIn", { stage: "applied", jobs: [job] }).unchanged, 1);
+});
+
+test("sync keeps published employment and salary fields without inventing hidden Kalibrr salaries", () => {
+  const data = emptyData();
+  sync(data, "Indeed", { jobs: [{ ...names, jobKey: "1234567890abcdef", status: "APPLIED", importMissing: true,
+    employmentType: "Full-time, Contract", salary: "From Rp. 3.200.000 a month" }] });
+  assert.equal(data.applications[0].employmentType, "Full-time, Contract");
+  assert.match(data.applications[0].salary, /3\.200\.000/);
+  const job = { id: "321", ...names, companyCode: "example", slug: "developer", appliedAt: day,
+    tenure: "Full time", baseSalary: 5000000, salaryCurrency: "IDR" };
+  sync(data, "Kalibrr", { jobs: [job] });
+  assert.equal(data.applications[1].employmentType, "Full time");
+  assert.equal(data.applications[1].salary, "");
+  sync(data, "Kalibrr", { jobs: [{ ...job, salaryShown: true }] });
+  assert.match(data.applications[1].salary, /5\.000\.000/);
+});
+
+test("JobStreet capture merges with an applied-jobs timeline", () => {
+  const data = emptyData();
+  const appliedAt = { dateTimeUtc: day };
+  const snapshot = {
+    applicationRequestId: "SEEK-1", isExternal: false, isActive: false, appliedAt,
+    events: [{ status: "Applied", timestamp: appliedAt }, { status: "NotSuitable", timestamp: { dateTimeUtc: after } }],
+    job: { id: "123", title: names.jobTitle, advertiser: { name: names.companyName } },
+  };
+  sync(data, "JobStreet", { ...names, jobUrl: "https://id.jobstreet.com/job/123", appliedAt: day }, "capture");
+  assert.equal(sync(data, "JobStreet", { jobs: [snapshot, { ...snapshot, isExternal: true }] }).updated, 1);
+  assert.equal(data.applications.length, 1);
+  assert.equal(data.applications[0].externalId, "SEEK-1");
+  assert.equal(data.applications[0].jobClosed, true);
+  assert.equal(data.applications[0].status, "REJECTED");
+  assert.equal(sync(data, "JobStreet", { jobs: [snapshot] }).unchanged, 1);
+  assert.equal(data.applications[0].history.length, 2);
+});
+
+test("Glints imports a platform application and retains newer progress", () => {
+  const data = emptyData();
+  const posting = "30c71169-4dc1-4ce4-b526-15d05c6349d1";
+  const job = {
+    id: "61d8606e-336e-44b5-9061-8d5df3f0cc1b", createdAt: day, status: "IN_REVIEW",
+    JobId: posting,
+    job: { id: posting, title: names.jobTitle, company: { name: names.companyName }, Company: { name: names.companyName } },
+  };
+  const make = (row) => ({ list: [row], details: [], companies: [] });
+  assert.equal(sync(data, "Glints", make(job)).created, 1);
+  assert.equal(data.applications[0].status, "HR_SCREENING");
+  assert.equal(sync(data, "Glints", make({ ...job, status: "NEW" })).unchanged, 1);
+  assert.equal(data.applications.length, 1);
+});
+
+test("Kalibrr merges capture and history across both hostnames", () => {
+  const data = emptyData();
+  const job = { id: "12345", ...names, companyCode: "example", slug: "developer", appliedAt: day };
+  const payload = { ...names, jobUrl: "https://www.kalibrr.com/c/example/jobs/12345/developer", appliedAt: day };
+  assert.equal(sync(data, "Kalibrr", payload, "capture").created, 1);
+  assert.equal(sync(data, "Kalibrr", { jobs: [{ ...job, platformStatus: "For Interview" }] }).updated, 1);
+  assert.equal(sync(data, "Kalibrr", { jobs: [{ ...job, platformStatus: "Application Complete" }] }).unchanged, 1);
+  assert.equal(data.applications[0].status, "INTERVIEW");
+  assert.equal(data.applications.length, 1);
+});
+
+test("Indeed imports verified rows and updates by key without duplicating alternate URLs", () => {
+  const data = emptyData();
+  const jobKey = "fedcba9876543210";
+  const payload = { ...names, jobUrl: "https://id.indeed.com/jobs?vjk=" + jobKey, appliedAt: day };
+  assert.equal(sync(data, "Indeed", payload, "capture").created, 1);
+  assert.equal(sync(data, "Indeed", { jobs: [{ jobKey, status: "INTERVIEW" }] }).updated, 1);
+  assert.equal(data.applications[0].status, "INTERVIEW");
+  assert.equal(sync(data, "Indeed", { jobs: [{ jobKey, status: "APPLIED" }] }).unchanged, 1);
+  assert.equal(sync(data, "Indeed", { jobs: [{ jobKey, status: "APPLIED", explicitReset: true, confirmedAt: Date.parse(after) }] }).updated, 1);
+  assert.equal(data.applications[0].status, "APPLIED");
+  assert.equal(sync(data, "Indeed", { jobs: [{ jobKey: "0123456789abcdef", status: "OFFER" }] }).skipped, 1);
+  assert.equal(data.applications.length, 1);
+  assert.equal(validateData(data).applications[0].history.length, 3);
+});
+
+test("site permissions and capture are scoped to a recognized HTTPS job board", () => {
+  assert.equal(platformForUrl("https://linkedin.com.example.net/jobs/view/123"), undefined);
+  assert.equal(platformForUrl("http://www.linkedin.com/jobs/view/123"), undefined);
+  assert.equal(platformForUrl("https://www.kalibrr.id/c/example/jobs/12345"), "Kalibrr");
+  const data = emptyData();
+  const foreign = { ...names, jobUrl: "https://www.linkedin.com/jobs/view/123" };
+  assert.equal(sync(data, "Indeed", foreign, "capture").skipped, 1);
+});

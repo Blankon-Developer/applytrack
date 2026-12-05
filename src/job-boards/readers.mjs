@@ -1,0 +1,343 @@
+const GLINTS_ORIGIN = "https://glints.com";
+
+const PAGE_SIZE = 20;
+
+const MAX_PAGES = 50;
+
+const MAX_DETAILS = 500;
+
+const PULL_DELAY_MS = 300;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function detailInclude() {
+  return encodeURIComponent(
+    JSON.stringify([
+      {
+        association: "Job",
+        include: [
+          { association: "Company", attributes: ["id", "name", "brandName", "logo"] },
+          { association: "JobSkills" },
+          { association: "Groups" },
+          { association: "JobSalaries" },
+          { association: "City" },
+          { association: "Country" },
+        ],
+      },
+    ]),
+  );
+}
+
+async function glintsGetJson(path) {
+  const res = await fetch(GLINTS_ORIGIN + path, {
+    credentials: "include",
+    headers: { Accept: "application/json, text/plain, */*" },
+  });
+  if (res.status === 401) {
+    throw new Error("Glints session expired — open glints.com and log in");
+  }
+  if (res.status === 403) {
+    const text = await res.text().catch(() => "");
+    if (/^\s*<!doctype/i.test(text)) {
+      throw new Error(
+        "Glints firewall blocked this request — open glints.com in this browser and retry",
+      );
+    }
+    throw new Error("Glints session expired — open glints.com and log in");
+  }
+  if (!res.ok) {
+    throw new Error(`Glints API returned HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+async function pullGlintsPayloads() {
+  const list = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const json = await glintsGetJson(
+      `/api/me/applications?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}&include=Job&order=createdAt%20DESC`,
+    );
+    const rows = Array.isArray(json?.data) ? json.data : [];
+    list.push(...rows);
+    const total = typeof json?.count === "number" ? json.count : list.length;
+    if (rows.length < PAGE_SIZE || list.length >= total) break;
+  }
+
+  const applicationIds = [];
+  const companyIds = new Set();
+  for (const row of list) {
+    if (typeof row?.id === "string" && UUID_RE.test(row.id)) {
+      applicationIds.push(row.id);
+    }
+    const job = row?.job ?? row?.links?.job;
+    const companyId = typeof job?.CompanyId === "string" ? job.CompanyId : null;
+    if (companyId && UUID_RE.test(companyId)) {
+      companyIds.add(companyId);
+    }
+  }
+
+  const companies = [];
+  const attributes = encodeURIComponent(
+    JSON.stringify(["id", "name", "brandName", "logo"]),
+  );
+  const companyChunk = [];
+  for (const id of companyIds) {
+    companyChunk.push(id);
+    if (companyChunk.length === 40) {
+      const where = encodeURIComponent(
+        JSON.stringify({ id: { $in: companyChunk.slice() } }),
+      );
+      companies.push(
+        await glintsGetJson(
+          `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
+        ),
+      );
+      companyChunk.length = 0;
+      await sleep(PULL_DELAY_MS);
+    }
+  }
+  if (companyChunk.length) {
+    const where = encodeURIComponent(
+      JSON.stringify({ id: { $in: companyChunk.slice() } }),
+    );
+    companies.push(
+      await glintsGetJson(
+        `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
+      ),
+    );
+  }
+
+  const details = [];
+  for (const id of applicationIds.slice(0, MAX_DETAILS)) {
+    details.push(
+      await glintsGetJson(
+        `/api/me/applications/${id}?includeApplicationStatusTracking=true&include=${detailInclude()}`,
+      ),
+    );
+    await sleep(PULL_DELAY_MS);
+  }
+
+  return { list, details, companies };
+}
+
+async function readKalibrrApplications(enrichDetails = false) {
+  if (location.protocol !== "https:" || !/(^|\.)kalibrr\.(com|id)$/i.test(location.hostname)) {
+    return { error: "Open a Kalibrr tab to sync." };
+  }
+
+  const query = new URLSearchParams({
+    with_status: "true",
+    with_profiler_status: "true",
+    with_app_feedback_status: "true",
+  });
+  let rows;
+  try {
+    const response = await fetch(`/api/candidate/job_applications?${query}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(15_000),
+      headers: { Accept: "application/json" },
+    });
+    if (response.status === 401 || response.status === 403 || response.type === "opaqueredirect") {
+      return { error: "Open a tab where you are signed in to Kalibrr as a job seeker, then try again." };
+    }
+    if (response.status === 404) {
+      return { error: "This Kalibrr site does not serve the candidate application list. Switch to your signed-in job seeker tab." };
+    }
+    if (!response.ok) return { error: `Kalibrr returned HTTP ${response.status}.` };
+    rows = await response.json();
+  } catch {
+    return { error: "Could not load applications from this Kalibrr tab. Check your Kalibrr session and try again." };
+  }
+
+  if (!Array.isArray(rows)) return { error: "Kalibrr did not return an applications list. Sign in and try again." };
+  const text = (value, max = 200) => typeof value === "string" ? value.trim().slice(0, max) : "";
+  const metadata = (job) => ({
+    tenure: text(job.tenure, 100),
+    baseSalary: typeof job.base_salary === "number" ? job.base_salary : undefined,
+    maximumSalary: typeof job.maximum_salary === "number" ? job.maximum_salary : undefined,
+    salaryCurrency: text(job.salary_currency, 10),
+    salaryInterval: text(job.salary_interval, 30),
+    salaryShown: job.salary_shown === true,
+  });
+  const jobs = new Map();
+  for (const row of rows) {
+    const job = row?.job;
+    const id = String(row?.job_id ?? "");
+    const jobTitle = text(job?.name);
+    const companyName = text(job?.company?.name) || text(job?.company_info?.name);
+    const companyCode = text(job?.company?.code) || text(job?.company_info?.code);
+    const slug = text(job?.slug);
+    const appliedAt = Date.parse(row?.date_application_completed);
+    if (!/^\d{1,24}$/.test(id) || !jobTitle || !companyName || !companyCode || !slug ||
+      !Number.isFinite(appliedAt)) continue;
+    const candidate = {
+      id, jobTitle, companyName, companyCode, slug,
+      appliedAt: new Date(appliedAt).toISOString(),
+      platformStatus: text(row.state_category?.name, 100) || "Application Complete",
+      ...metadata(job),
+      ...(typeof job.active === "boolean" ? { jobClosed: !job.active } : {}),
+    };
+    jobs.set(id, candidate);
+  }
+  if (enrichDetails) {
+    const queue = [...jobs.values()].filter((job) => !job.tenure || job.salaryShown !== true).values();
+    const timeout = AbortSignal.timeout(12_000);
+    await Promise.all(Array.from({ length: Math.min(jobs.size, 6) }, async () => {
+      for (const candidate of queue) {
+        if (timeout.aborted) break;
+        try {
+          const response = await fetch("/kjp/jobs/" + candidate.id, {
+            credentials: "same-origin", redirect: "error", signal: timeout,
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) continue;
+          const job = await response.json();
+          if (String(job?.id) === candidate.id) Object.assign(candidate, metadata(job));
+        } catch {
+          // The main list remains usable if job details are unavailable.
+        }
+      }
+    }));
+  }
+  return { jobs: [...jobs.values()], skipped: rows.length - jobs.size };
+}
+
+function readLinkedInTrackerJobs(stage) {
+  if (!/^\/jobs-tracker\/?$/.test(location.pathname) ||
+    new URLSearchParams(location.search).get("stage") !== stage) return null;
+
+  const root = document.querySelector("main, [role='main']") ?? document.body;
+  const jobLinkSelector = "a[href*='/jobs/view/']";
+  const jobs = new Map();
+  const linesOf = (element) => (element.innerText ?? "").split(/\r?\n/)
+    .map((line) => line.trim().replace(/\s+/g, " ")).filter(Boolean);
+  function readAppliedAt(row, titleIndex) {
+    if (stage !== "applied") return {};
+    for (const time of row.querySelectorAll("time[datetime]")) {
+      const container = time.closest("div, li, td");
+      const label = container?.innerText?.trim() ?? "";
+      if (!/^(?:applied|dilamar)\b/i.test(label) || container.querySelector("time[datetime]") !== time) continue;
+      const raw = time.getAttribute("datetime");
+      if (!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(raw)) continue;
+      const timestamp = Date.parse(raw.length === 10 ? raw + "T12:00:00" : raw);
+      if (Number.isFinite(timestamp)) return { appliedAt: new Date(timestamp).toISOString() };
+    }
+    const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const aliases = { mei: "may", agu: "aug", ags: "aug", okt: "oct", des: "dec" };
+    for (const line of linesOf(row).slice(titleIndex + 1)) {
+      const label = line.match(/^(?:applied|dilamar)(?:\s+(?:on|pada))?[\s:·]+([^(]+?)(?:\s*\(.*)?$/i)?.[1]?.trim();
+      if (!label) continue;
+      const relative = label.match(/^(\d+)\s*([a-z]+)\s+(?:yang lalu|ago)$/i);
+      if (relative) {
+        const indonesian = /\byang lalu$/i.test(label);
+        const units = {
+          m: 1, min: 1, mins: 1, minute: 1, minutes: 1, menit: 1,
+          j: 60, jam: 60, hour: 60, hours: 60,
+          h: indonesian ? 1440 : 60, hr: indonesian ? 1440 : 60,
+          d: 1440, day: 1440, days: 1440, hari: 1440,
+          w: 10080, week: 10080, weeks: 10080, mgg: 10080, minggu: 10080,
+          mo: 43200, month: 43200, months: 43200, bln: 43200, bulan: 43200,
+          yr: 525600, year: 525600, years: 525600, thn: 525600, tahun: 525600,
+        };
+        const minutes = Number(relative[1]) * (units[relative[2].toLowerCase()] ?? NaN);
+        if (Number.isFinite(minutes) && minutes <= 100 * 525600) {
+          return { appliedAt: new Date(Date.now() - minutes * 60_000).toISOString(), appliedAtApproximate: true };
+        }
+      }
+      const match = label.match(/^(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?$/i) ??
+        label.match(/^([a-z]+)\s+(\d{1,2})(?:,?\s+(\d{4}))?$/i);
+      if (!match) continue;
+      const [day, rawMonth] = /^\d/.test(match[1]) ? [Number(match[1]), match[2]] : [Number(match[2]), match[1]];
+      const abbreviation = rawMonth.slice(0, 3).toLowerCase();
+      const month = months.indexOf(aliases[abbreviation] ?? abbreviation);
+      if (month < 0) continue;
+      const now = new Date();
+      let year = match[3] ? Number(match[3]) : now.getFullYear();
+      if (!match[3] && (month > now.getMonth() || month === now.getMonth() && day > now.getDate())) year--;
+      const date = new Date(year, month, day, 12);
+      if (date.getMonth() === month && date.getDate() === day) return { appliedAt: date.toISOString() };
+    }
+    return {};
+  }
+  function postingId(href) {
+    if (typeof href !== "string") return;
+    try {
+      const url = new URL(href, location.origin);
+      if (/(^|\.)linkedin\.com$/i.test(url.hostname)) {
+        return url.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1];
+      }
+    } catch {
+      // Ignore malformed links.
+    }
+  }
+  function addJob(element, id, title) {
+    const cleanTitle = (value) => value?.replace(/\s*\((?:pekerjaan terverifikasi|verified job)\)\s*$/i, "").trim();
+    const jobTitle = cleanTitle(title ?? linesOf(element)[0]);
+    if (!id || !jobTitle || jobs.has(id)) return;
+
+    const cell = element.closest("td, [role='cell'], [role='gridcell']");
+    let companyLine;
+    let applied = {};
+    for (let node = element, depth = 0; node && node !== root && depth < 6; node = node.parentElement, depth++) {
+      const postingIds = new Set([...node.querySelectorAll(jobLinkSelector)]
+        .map((link) => postingId(link.href)).filter(Boolean));
+      if (postingIds.size > 1) break;
+      const lines = linesOf(node);
+      const titleIndex = lines.findIndex((line) => cleanTitle(line) === jobTitle);
+      const remaining = titleIndex < 0 ? [] : lines.slice(titleIndex + 1);
+      if (titleIndex >= 0 && !applied.appliedAt) applied = readAppliedAt(node, titleIndex);
+      const next = remaining.find((line) => cleanTitle(line) !== jobTitle);
+      if (next && !/^(?:posted|diposting|dibagikan|applied|dilamar|add (?:a )?note|tambahkan catatan)\b/i.test(next)) {
+        companyLine ||= next;
+      }
+      if (node === cell) break;
+    }
+    if (!companyLine) return;
+    const [companyName, ...place] = companyLine.split(/\s*[·•]\s*/);
+    if (!companyName || cleanTitle(companyName).toLowerCase() === jobTitle.toLowerCase()) return;
+    jobs.set(id, {
+      id,
+      jobTitle: jobTitle.slice(0, 200),
+      companyName: companyName.slice(0, 200),
+      location: place.join(" · ").slice(0, 200),
+      ...applied,
+    });
+  }
+  const jobLinks = [...root.querySelectorAll(jobLinkSelector)].filter((link) => link.getClientRects().length);
+  for (const link of jobLinks) addJob(link, postingId(link.href));
+
+  // The tracker can render job details with a navigation action instead of an
+  // href. Read the destination already bound to the rendered title.
+  for (const paragraph of root.querySelectorAll("p")) {
+    const fiberKey = Object.keys(paragraph).find((key) => key.startsWith("__reactFiber$"));
+    if (!fiberKey || !paragraph.getClientRects().length) continue;
+    for (let fiber = paragraph[fiberKey], depth = 0; fiber && depth < 20; fiber = fiber.return, depth++) {
+      const props = fiber.memoizedProps;
+      if (props?.viewTrackingSpecs?.viewName !== "opportunity-tracker-job-details" ||
+        !Array.isArray(props.triggers)) continue;
+      for (const trigger of props.triggers) {
+        for (const action of trigger.action?.actions ?? []) {
+          const id = postingId(action.value?.content?.url?.urlValue?.url);
+          if (id) {
+            const visibleText = paragraph.querySelector(":scope > [aria-hidden='true']")?.innerText?.trim();
+            addJob(paragraph, id, visibleText || undefined);
+          }
+        }
+      }
+      break;
+    }
+  }
+  if (jobs.size) return [...jobs.values()];
+  if (jobLinks.length) return null;
+  const emptyPattern = stage === "clicked_apply"
+    ? /^(?:clicked apply|diklik lamar)\s*[·•]\s*0$/i
+    : /^(?:applied|dilamar)\s*[·•]\s*0$|^(?:no (?:applied jobs|applications) yet|you haven.t applied to any jobs yet|belum ada (?:pekerjaan yang dilamar|lamaran)|anda belum melamar pekerjaan apa pun)[.!]?$/i;
+  const empty = linesOf(root).some((line) => emptyPattern.test(line));
+  return empty ? [] : null;
+}
+
+export { pullGlintsPayloads, readKalibrrApplications, readLinkedInTrackerJobs };

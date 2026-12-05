@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ApplyTrack</title>
+    <style>
+      :root {
+        --bg: #f7f9fb;
+        --surface: #ffffff;
+        --subtle: #f1f5f9;
+        --border: rgba(15, 23, 42, 0.09);
+        --border-strong: rgba(15, 23, 42, 0.16);
+        --text: #1c1c1c;
+        --text-muted: #64748b;
+        --text-faint: #94a3b8;
+        --primary: #1c1c1c;
+        --primary-hover: #333333;
+        --primary-text: #ffffff;
+        --accent: #6366f1;
+        --accent-soft: #eef2ff;
+        --ok-bg: #ecfdf5;
+        --ok-text: #047857;
+        --err-bg: #fff1f2;
+        --err-text: #be123c;
+        --warn-bg: #fffbeb;
+        --warn-text: #b45309;
+      }
+
+      :root[data-theme="dark"] {
+        --bg: #0e0f12;
+        --surface: #16171c;
+        --subtle: #1e2028;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.16);
+        --text: #f4f4f5;
+        --text-muted: #a1a1aa;
+        --text-faint: #71717a;
+        --primary: #6366f1;
+        --primary-hover: #818cf8;
+        --primary-text: #ffffff;
+        --accent: #818cf8;
+        --accent-soft: rgba(99, 102, 241, 0.16);
+        --ok-bg: rgba(16, 185, 129, 0.14);
+        --ok-text: #6ee7b7;
+        --err-bg: rgba(244, 63, 94, 0.14);
+        --err-text: #fda4af;
+        --warn-bg: rgba(245, 158, 11, 0.14);
+        --warn-text: #fcd34d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        width: 372px;
+        margin: 0;
+        font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 16px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .logo {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        background: var(--primary);
+        color: var(--primary-text);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      header h1 {
+        font-size: 14px;
+        font-weight: 700;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+
+      header p {
+        font-size: 11px;
+        margin: 1px 0 0;
+        color: var(--text-muted);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .icon-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        padding: 0;
+        box-shadow: none;
+        transition: background 0.15s, color 0.15s;
+      }
+
+      .icon-btn:hover {
+        background: var(--subtle);
+        color: var(--text);
+        filter: none;
+      }
+
+      .body {
+        padding: 14px 16px 16px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+
+      .auth-title {
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+
+      input[type="email"],
+      input[type="password"] {
+        width: 100%;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 12px;
+        margin-bottom: 8px;
+        font-family: inherit;
+        outline: none;
+      }
+
+      input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+      }
+
+      button {
+        width: 100%;
+        border: 0;
+        border-radius: 10px;
+        padding: 9px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        background: var(--primary);
+        color: var(--primary-text);
+        transition: opacity 0.15s, background 0.15s;
+      }
+
+      button:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+
+      button.secondary {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+      }
+
+      button.secondary:hover:not(:disabled) {
+        background: var(--subtle);
+      }
+
+      button.accent {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      button.accent:hover:not(:disabled) {
+        opacity: 0.92;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .auth-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .avatar {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .auth-email {
+        flex: 1;
+        font-size: 12px;
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .auth-btn {
+        width: auto;
+        padding: 4px 10px;
+        font-size: 11px;
+        background: var(--surface);
+        color: var(--text-muted);
+        border: 1px solid var(--border-strong);
+      }
+
+      .auth-btn:hover:not(:disabled) {
+        background: var(--subtle);
+        color: var(--text);
+      }
+
+      .auth-hint {
+        color: var(--text-muted);
+        font-size: 11px;
+        line-height: 1.4;
+        margin: 8px 0 0;
+      }
+
+      .tab-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 11px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        margin-bottom: 10px;
+        font-size: 12px;
+      }
+
+      .tab-banner-label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 600;
+        min-width: 0;
+      }
+
+      .tab-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--text-faint);
+        flex-shrink: 0;
+      }
+
+      .tab-dot.ready {
+        background: #10b981;
+      }
+
+      .tab-pill {
+        font-size: 10.5px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--subtle);
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      .tab-pill.ready {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 11px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        margin-bottom: 10px;
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .switch {
+        position: relative;
+        display: inline-block;
+        width: 34px;
+        height: 20px;
+        flex-shrink: 0;
+      }
+
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+
+      .slider {
+        position: absolute;
+        inset: 0;
+        cursor: pointer;
+        border-radius: 999px;
+        background: var(--border-strong);
+        transition: 0.2s;
+      }
+
+      .slider:before {
+        content: "";
+        position: absolute;
+        height: 14px;
+        width: 14px;
+        left: 3px;
+        top: 3px;
+        border-radius: 50%;
+        background: #ffffff;
+        transition: 0.2s;
+      }
+
+      .switch input:checked + .slider {
+        background: var(--accent);
+      }
+
+      .switch input:checked + .slider:before {
+        transform: translateX(14px);
+      }
+
+      .status {
+        font-size: 11.5px;
+        line-height: 1.45;
+        min-height: 16px;
+        margin: 0 0 10px;
+        border-radius: 10px;
+        color: var(--text-muted);
+      }
+
+      .status.ok {
+        background: var(--ok-bg);
+        color: var(--ok-text);
+        padding: 7px 10px;
+      }
+
+      .status.err {
+        background: var(--err-bg);
+        color: var(--err-text);
+        padding: 7px 10px;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 12px 0 6px;
+      }
+
+      h2 {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-faint);
+        margin: 0;
+      }
+
+      .link-btn {
+        width: auto;
+        border: 0;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 500;
+        padding: 2px 4px;
+      }
+
+      .link-btn:hover:not(:disabled) {
+        background: transparent;
+        color: var(--text);
+      }
+
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 205px;
+        overflow-y: auto;
+      }
+
+      li {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 11px;
+        padding: 8px 10px;
+        margin-bottom: 6px;
+        font-size: 12px;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      li.clickable {
+        cursor: pointer;
+      }
+
+      li.clickable:hover {
+        border-color: var(--accent);
+      }
+
+      .act-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      .act-label {
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .act-badge {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 1.5px 6px;
+        border-radius: 999px;
+        flex-shrink: 0;
+      }
+
+      .act-badge.ok {
+        background: var(--ok-bg);
+        color: var(--ok-text);
+      }
+
+      .act-badge.dup {
+        background: var(--warn-bg);
+        color: var(--warn-text);
+      }
+
+      .act-badge.err {
+        background: var(--err-bg);
+        color: var(--err-text);
+      }
+
+      li small {
+        display: block;
+        color: var(--text-faint);
+        font-size: 10.5px;
+        margin-top: 3px;
+      }
+
+      dialog {
+        max-width: 280px;
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        padding: 16px;
+        background: var(--surface);
+        color: var(--text);
+      }
+
+      dialog::backdrop {
+        background: rgba(15, 23, 42, 0.5);
+      }
+
+      dialog p {
+        margin: 0 0 12px;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo">AT</span>
+        <div>
+          <h1>ApplyTrack</h1>
+          <p>Job applications, in one place.</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="themeToggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">
+          ☀
+        </button>
+        <button type="button" id="options" class="icon-btn" title="Settings" aria-label="Settings">
+          ⚙
+        </button>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="card" id="authBox">
+        <div id="authLoggedOut">
+          <div class="auth-title">Unlock ApplyTrack</div>
+          <form id="passwordForm" hidden>
+            <input id="authPassword" type="password" placeholder="Local password" aria-label="Local password" autocomplete="current-password" required />
+            <button id="authLogin" type="submit">Unlock</button>
+          </form>
+          <button id="setup" type="button" hidden>Set up ApplyTrack</button>
+          <div class="auth-row" style="margin-top: 8px">
+            <button id="recover" type="button" class="auth-btn" hidden>Forgot password?</button>
+          </div>
+        </div>
+        <div id="authLoggedIn" hidden>
+          <div class="auth-row">
+            <span class="avatar" id="authAvatar">AT</span>
+            <span class="auth-email">Local profile</span>
+            <button id="authLogout" class="auth-btn">Lock</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-banner" id="tabBanner">
+        <span class="tab-banner-label">
+          <span class="tab-dot" id="tabDot"></span>
+          <span id="tabName">Checking active tab…</span>
+        </span>
+        <span class="tab-pill" id="tabPill">—</span>
+      </div>
+
+      <div class="toggle-row">
+        <span>Auto-capture on Apply</span>
+        <label class="switch" title="Automatically capture job applications">
+          <input type="checkbox" id="autoCaptureToggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="status" id="status"></div>
+
+      <div class="row">
+        <button id="sync" class="accent" disabled>Sync applications</button>
+      </div>
+      <div class="row">
+        <button id="capture">Capture this job</button>
+        <button id="open" class="secondary">Dashboard</button>
+      </div>
+
+      <div class="section-head">
+        <h2>Recent activity</h2>
+        <button type="button" id="clearActivity" class="link-btn" hidden>Clear</button>
+      </div>
+      <ul id="activity"></ul>
+    </div>
+
+    <dialog id="confirmJobStreet" aria-labelledby="confirmJobStreetText">
+      <form method="dialog">
+        <p id="confirmJobStreetText">Confirm that you submitted this JobStreet application.</p>
+        <div class="row" style="margin-bottom: 0">
+          <button value="cancel" class="secondary" autofocus>Cancel</button>
+          <button value="applied">Mark as applied</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="ui/popup.js"></script>
+  </body>
+</html>

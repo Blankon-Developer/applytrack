@@ -1,0 +1,51 @@
+@charset "UTF-8";
+:root {
+  color-scheme: light;
+  --canvas: #f7f9fb;
+  --surface: #fff;
+  --ink: #1c1c1c;
+  --muted: #52525b;
+  --border: #dce0e9;
+  --brand: #4338ca;
+  --brand-soft: #eef2ff;
+  --error: #9e2739;
+  --radius: 12px;
+  font: 15px/1.5 system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--canvas); }
+button, input { font: inherit; }
+button {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 8px 13px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer;
+}
+button:hover { background: var(--brand-soft); }
+button:disabled { opacity: .55; cursor: wait; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.primary { border-color: var(--brand); background: var(--brand); color: white; font-weight: 650; }
+.primary:hover { background: #3730a3; }
+.danger { color: var(--error); }
+h1, p { margin: 0; }
+h1 { font-size: clamp(1.75rem, 4vw, 2.7rem); line-height: 1.13; letter-spacing: -.045em; }
+.muted { color: var(--muted); }
+.error { color: var(--error); }
+.error:empty { display: none; }
+.stack { display: grid; gap: 15px; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+label { display: grid; gap: 5px; font-size: .88rem; font-weight: 600; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+input:not([type=checkbox]) {
+  width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--ink); padding: 8px 10px;
+}
+.brand { display: flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 750; letter-spacing: -.025em; }
+.brand img { width: 31px; height: 31px; border-radius: 7px; }
+.container { width: min(1150px, calc(100% - 48px)); margin: auto; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.auth { max-width: 470px; margin: 8vh auto; }
+.auth h1 { font-size: clamp(1.55rem, 4vw, 2rem); }
+.code { padding: 10px; border-radius: 8px; background: var(--brand-soft); overflow-wrap: anywhere; font-weight: 700; }
+@media (max-width: 550px) {
+  .container { width: calc(100% - 26px); }
+}
