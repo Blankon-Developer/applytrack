@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Local Chrome extension for tracking job applications",
+  "license": "MIT",
   "engines": {
     "node": ">=22.18"
   },

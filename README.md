@@ -43,3 +43,7 @@ Use a Chromium build that supports loading unpacked extensions from the command 
 Chrome entry points and assets live under `src/`. The service worker coordinates the vault and job board integrations. The popup, dashboard, and setup pages live under `src/ui/`. The build bundles the dashboard and platform parsers, copies the Chrome assets, and uses the version in `src/manifest.json` and `package.json`.
 
 [Privacy policy](PRIVACY-LOCAL.md)
+
+## License
+
+ApplyTrack Local is licensed under the [MIT License](LICENSE).
