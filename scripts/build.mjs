@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
+import { jobBoards } from "../src/job-boards/boards/index.mjs";
 
 const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
 const source = join(root, "src");
@@ -21,6 +22,12 @@ try {
   const { version } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const chromeVersion = version.replace(/^(\d+\.\d+\.\d+)-(\d+)$/, "$1.$2");
   if (manifest.version !== chromeVersion) throw new Error("Manifest and package versions must match.");
+  const boardOrigins = Object.values(jobBoards).flatMap(({ origins }) => origins);
+  if (JSON.stringify(manifest.optional_host_permissions) !== JSON.stringify(boardOrigins)) {
+    throw new Error(
+      "optional_host_permissions in the manifest must list the origins of src/job-boards/boards, in order.",
+    );
+  }
 
   await Promise.all([
     copy("manifest.json"),
