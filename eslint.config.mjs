@@ -19,4 +19,15 @@ export default [
     },
   },
   { files: ["**/*.{js,mjs}"], rules: { "no-unused-vars": ["error", { argsIgnorePattern: "^_" }] } },
+  // Keep functions small enough to read in one screen. These start as warnings while
+  // existing code is split up, and become errors once the codebase passes them.
+  {
+    files: ["src/**/*.{js,mjs,jsx,ts,tsx}"],
+    rules: {
+      complexity: ["warn", 15],
+      "max-depth": ["warn", 4],
+      "max-params": ["warn", 5],
+      "max-lines-per-function": ["warn", { max: 80, skipBlankLines: true, skipComments: true }],
+    },
+  },
 ];
