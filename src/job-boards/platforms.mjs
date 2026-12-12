@@ -4,7 +4,7 @@ import { contentScript as script } from "./boards/content-script.mjs";
 export const boards = {
   Glints: ["https://*.glints.com/*"],
   JobStreet: ["https://id.jobstreet.com/*"],
-  LinkedIn: ["https://*.linkedin.com/*"],
+  LinkedIn: jobBoards.LinkedIn.origins,
   Indeed: ["https://*.indeed.com/*"],
   Kalibrr: jobBoards.Kalibrr.origins,
 };
@@ -43,11 +43,6 @@ export function postingId(platform, value) {
       return url.pathname.match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]?.toLowerCase() ?? "";
     case "JobStreet":
       return url.pathname.match(/\/job\/(\d+)(?:\/|$)/)?.[1] ?? "";
-    case "LinkedIn":
-      return (
-        url.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1] ??
-        (/^\d{1,24}$/.test(url.searchParams.get("currentJobId") ?? "") ? url.searchParams.get("currentJobId") : "")
-      );
     case "Indeed": {
       const key = url.searchParams.get("jk") ?? url.searchParams.get("vjk") ?? "";
       return /^[a-f0-9]{16}$/i.test(key) ? key.toLowerCase() : "";
@@ -77,7 +72,7 @@ const scripts = {
     script("jobstreet", boards.JobStreet, ["adapters/content.js", "adapters/jobstreet.js"]),
     script("jobstreet-page", boards.JobStreet, ["adapters/jobstreet-page.js"], "MAIN"),
   ],
-  LinkedIn: [script("linkedin", boards.LinkedIn, ["adapters/content.js"], "ISOLATED", "document_idle")],
+  LinkedIn: jobBoards.LinkedIn.contentScripts,
   Indeed: [
     script(
       "indeed-details",

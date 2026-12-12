@@ -5,5 +5,6 @@
 //   contentScripts  scripts registered while access is granted
 // Reading application history lives in ../history/, since only the service worker needs it.
 import { kalibrr } from "./kalibrr.mjs";
+import { linkedIn } from "./linkedin.mjs";
 
-export const jobBoards = { Kalibrr: kalibrr };
+export const jobBoards = { LinkedIn: linkedIn, Kalibrr: kalibrr };

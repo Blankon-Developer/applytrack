@@ -1,42 +1,11 @@
-﻿import { pullGlintsPayloads, readLinkedInTrackerJobs } from "./readers.mjs";
-import { scriptResult } from "./history/page-script.mjs";
+﻿import { pullGlintsPayloads } from "./readers.mjs";
+import { readLinkedInHistory } from "./history/linkedin.mjs";
 import { readKalibrrHistory } from "./history/kalibrr.mjs";
-import { indeedMyJobs, jobStreetApplied, linkedInStage, platformForUrl } from "./platforms.mjs";
+import { indeedMyJobs, jobStreetApplied, platformForUrl } from "./platforms.mjs";
 
 const jobStreetUrl = "https://id.jobstreet.com/id/my-activity/applied-jobs";
 const jobStreetRequests = new Map();
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-async function readLinkedIn(tab) {
-  const stage = linkedInStage(tab.url) ?? "applied";
-  const ownTab = !linkedInStage(tab.url);
-  const tracker = ownTab
-    ? await chrome.tabs.create({
-        active: false,
-        windowId: tab.windowId,
-        url: "https://www.linkedin.com/jobs-tracker/?stage=" + stage,
-      })
-    : tab;
-  try {
-    const deadline = Date.now() + 20_000;
-    while (Date.now() < deadline) {
-      const current = await chrome.tabs.get(tracker.id);
-      if (current.status === "complete" && linkedInStage(current.url) === stage) {
-        const jobs = await scriptResult(tracker, readLinkedInTrackerJobs, [stage]);
-        if (Array.isArray(jobs)) return { stage, jobs };
-      } else if (
-        current.status === "complete" &&
-        /\/(?:login|checkpoint|authwall)(?:[/?#]|$)/i.test(current.url ?? "")
-      ) {
-        break;
-      }
-      await delay(500);
-    }
-    throw new Error("Sign in to LinkedIn and open the Applied or Clicked Apply list in Job Tracker.");
-  } finally {
-    if (ownTab) await chrome.tabs.remove(tracker.id).catch(() => {});
-  }
-}
 
 async function readJobStreet(tab) {
   const ownTab = !jobStreetApplied.test(tab.url);
@@ -120,7 +89,7 @@ export async function fetchBoardRows(tab, platform, glintsKnownLocationIds) {
     case "JobStreet":
       return readJobStreet(tab);
     case "LinkedIn":
-      return readLinkedIn(tab);
+      return readLinkedInHistory(tab);
     case "Indeed":
       return readIndeed(tab);
     case "Kalibrr":

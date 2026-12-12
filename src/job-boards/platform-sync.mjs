@@ -3,6 +3,7 @@ import { findDuplicate, statuses } from "../applications/model.mjs";
 import { platformForUrl, postingId } from "./platforms.mjs";
 import { date, text } from "./row-values.mjs";
 import { kalibrrRows } from "./history/kalibrr.mjs";
+import { linkedInRows } from "./history/linkedin.mjs";
 
 export { aggregateGlintsPayloads };
 
@@ -86,24 +87,7 @@ export function sourceRows(platform, payload, trigger) {
       };
     });
   }
-  if (platform === "LinkedIn") {
-    if (!["applied", "clicked_apply"].includes(payload.stage)) return [];
-    return payload.jobs.flatMap((job) => {
-      if (!/^\d{1,24}$/.test(job?.id ?? "")) return [];
-      return [
-        {
-          jobTitle: job.jobTitle,
-          companyName: job.companyName,
-          location: job.location,
-          externalId: String(job.id),
-          jobUrl: "https://www.linkedin.com/jobs/view/" + job.id + "/",
-          appliedAt: payload.stage === "applied" ? job.appliedAt : undefined,
-          appliedAtApproximate: payload.stage === "applied" && job.appliedAtApproximate === true,
-          status: payload.stage === "clicked_apply" ? "CLICKED_APPLY" : "APPLIED",
-        },
-      ];
-    });
-  }
+  if (platform === "LinkedIn") return linkedInRows(payload);
   if (platform === "Kalibrr") return kalibrrRows(payload);
   if (platform === "Indeed")
     return payload.jobs.flatMap((job) => {
