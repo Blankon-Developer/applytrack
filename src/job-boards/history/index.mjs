@@ -5,7 +5,7 @@ import { platformForUrl } from "../platforms.ts";
 import { glintsRows, readGlintsHistory } from "./glints.mjs";
 import { indeedRows, readIndeedHistory } from "./indeed.ts";
 import { jobStreetRows, readJobStreetHistory } from "./jobstreet.ts";
-import { kalibrrRows, readKalibrrHistory } from "./kalibrr.mjs";
+import { kalibrrRows, readKalibrrHistory } from "./kalibrr.ts";
 import { linkedInRows, readLinkedInHistory } from "./linkedin.mjs";
 
 export const boardHistories = {

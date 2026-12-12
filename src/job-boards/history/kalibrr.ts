@@ -1,17 +1,66 @@
 // Reading Kalibrr application history from a signed-in Kalibrr tab.
 import { mapPlatformStatus } from "../parsers/index.ts";
-import { date, text } from "../row-values.ts";
+import { date, text, type RawObject, type SourceRow } from "../row-values.ts";
 import { scriptResult } from "./page-script.ts";
 
+/** A posting as Kalibrr's API returns it (only the fields read here). */
+type KalibrrJob = {
+  id?: unknown;
+  name?: unknown;
+  slug?: unknown;
+  active?: unknown;
+  application_end_date?: unknown;
+  tenure?: unknown;
+  base_salary?: unknown;
+  maximum_salary?: unknown;
+  salary_currency?: unknown;
+  salary_interval?: unknown;
+  salary_shown?: unknown;
+  google_location?: { formatted_address?: unknown; raw_string?: unknown };
+  company?: { name?: unknown; code?: unknown };
+  company_info?: { name?: unknown; code?: unknown };
+};
+
+/** One entry of the candidate's applications list. */
+type KalibrrApplication = {
+  job?: KalibrrJob;
+  job_id?: unknown;
+  date_application_completed?: unknown;
+  state_category?: { name?: unknown };
+};
+
+/** A completed application as the injected reader reports it. */
+export type KalibrrCandidate = {
+  id: string;
+  jobTitle: string;
+  companyName: string;
+  companyCode: string;
+  slug: string;
+  appliedAt: string;
+  platformStatus: string;
+  location: string;
+  tenure: string;
+  baseSalary?: number;
+  maximumSalary?: number;
+  salaryCurrency: string;
+  salaryInterval: string;
+  salaryShown: boolean;
+  jobClosed?: boolean;
+  jobClosedAt?: string;
+};
+
 // Reads the applications list in the tab, with posting details.
-export async function readKalibrrHistory(tab) {
-  const result = await scriptResult(tab, readKalibrrApplications, [true]);
+export async function readKalibrrHistory(tab: chrome.tabs.Tab): Promise<{ jobs: KalibrrCandidate[]; skipped: number }> {
+  const result = (await scriptResult(tab, readKalibrrApplications, [true])) as
+    { jobs?: KalibrrCandidate[]; skipped: number; error?: string } | undefined;
   if (!Array.isArray(result?.jobs)) throw new Error(result?.error ?? "Could not read applications from Kalibrr.");
-  return result;
+  return result as { jobs: KalibrrCandidate[]; skipped: number };
 }
 
 // Injected into a Kalibrr tab, so it must not use anything outside its own body.
-export async function readKalibrrApplications(enrichDetails = false) {
+export async function readKalibrrApplications(
+  enrichDetails = false,
+): Promise<{ error: string } | { jobs: KalibrrCandidate[]; skipped: number }> {
   if (location.protocol !== "https:" || !/(^|\.)kalibrr\.(com|id)$/i.test(location.hostname)) {
     return { error: "Open a Kalibrr tab to sync." };
   }
@@ -21,7 +70,7 @@ export async function readKalibrrApplications(enrichDetails = false) {
     with_profiler_status: "true",
     with_app_feedback_status: "true",
   });
-  let rows;
+  let rows: unknown;
   try {
     const response = await fetch(`/api/candidate/job_applications?${query}`, {
       credentials: "same-origin",
@@ -46,9 +95,9 @@ export async function readKalibrrApplications(enrichDetails = false) {
   }
 
   if (!Array.isArray(rows)) return { error: "Kalibrr did not return an applications list. Sign in and try again." };
-  const text = (value, max = 200) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-  const lifecycle = (job) => {
-    const endTime = Date.parse(job?.application_end_date);
+  const text = (value: unknown, max = 200) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  const lifecycle = (job: KalibrrJob | undefined): Pick<KalibrrCandidate, "jobClosed" | "jobClosedAt"> => {
+    const endTime = Date.parse(job?.application_end_date as string);
     const deadlinePassed = Number.isFinite(endTime) && endTime < Date.now();
     const closed = job?.active === false || deadlinePassed;
     return {
@@ -56,7 +105,7 @@ export async function readKalibrrApplications(enrichDetails = false) {
       ...(closed && deadlinePassed ? { jobClosedAt: new Date(endTime).toISOString() } : {}),
     };
   };
-  const metadata = (job) => ({
+  const metadata = (job: KalibrrJob) => ({
     location: text(job.google_location?.formatted_address) || text(job.google_location?.raw_string),
     tenure: text(job.tenure, 100),
     baseSalary: typeof job.base_salary === "number" ? job.base_salary : undefined,
@@ -65,26 +114,26 @@ export async function readKalibrrApplications(enrichDetails = false) {
     salaryInterval: text(job.salary_interval, 30),
     salaryShown: job.salary_shown === true,
   });
-  const jobs = new Map();
-  for (const row of rows) {
+  const jobs = new Map<string, KalibrrCandidate>();
+  for (const row of rows as (KalibrrApplication | null)[]) {
     const job = row?.job;
     const id = String(row?.job_id ?? "");
     const jobTitle = text(job?.name);
     const companyName = text(job?.company?.name) || text(job?.company_info?.name);
     const companyCode = text(job?.company?.code) || text(job?.company_info?.code);
     const slug = text(job?.slug);
-    const appliedAt = Date.parse(row?.date_application_completed);
+    const appliedAt = Date.parse(row?.date_application_completed as string);
     if (!/^\d{1,24}$/.test(id) || !jobTitle || !companyName || !companyCode || !slug || !Number.isFinite(appliedAt))
       continue;
-    const candidate = {
+    const candidate: KalibrrCandidate = {
       id,
       jobTitle,
       companyName,
       companyCode,
       slug,
       appliedAt: new Date(appliedAt).toISOString(),
-      platformStatus: text(row.state_category?.name, 100) || "Application Complete",
-      ...metadata(job),
+      platformStatus: text(row!.state_category?.name, 100) || "Application Complete",
+      ...metadata(job!),
       ...lifecycle(job),
     };
     jobs.set(id, candidate);
@@ -104,8 +153,8 @@ export async function readKalibrrApplications(enrichDetails = false) {
               headers: { Accept: "application/json" },
             });
             if (!response.ok) continue;
-            const job = await response.json();
-            if (String(job?.id) === candidate.id) {
+            const job: KalibrrJob | null = await response.json();
+            if (job && String(job.id) === candidate.id) {
               const details = metadata(job);
               Object.assign(candidate, details, { location: details.location || candidate.location });
               const detailLifecycle = lifecycle(job);
@@ -124,7 +173,7 @@ export async function readKalibrrApplications(enrichDetails = false) {
 }
 
 // Injected into a Kalibrr tab, so it must not use anything outside its own body.
-export async function readKalibrrPostingLocation(expectedOrigin, jobId) {
+export async function readKalibrrPostingLocation(expectedOrigin: string, jobId: string): Promise<string> {
   if (location.origin !== expectedOrigin || !/^\d{1,24}$/.test(jobId)) return "";
   const response = await fetch("/kjp/jobs/" + jobId, {
     credentials: "same-origin",
@@ -133,25 +182,34 @@ export async function readKalibrrPostingLocation(expectedOrigin, jobId) {
     headers: { Accept: "application/json" },
   });
   if (!response.ok) return "";
-  const job = await response.json();
+  const job: KalibrrJob | null = await response.json();
   if (String(job?.id) !== jobId) return "";
-  const address = [job.google_location?.formatted_address, job.google_location?.raw_string].find(
-    (value) => typeof value === "string" && value.trim(),
+  const address = [job!.google_location?.formatted_address, job!.google_location?.raw_string].find(
+    (value): value is string => typeof value === "string" && Boolean(value.trim()),
   );
   return address?.trim().slice(0, 200) ?? "";
 }
 
-export async function fetchKalibrrPostingLocation(tab, origin, id) {
+// The location shown on a Kalibrr posting, read with the user's session in the tab, or "".
+export async function fetchKalibrrPostingLocation(
+  tab: chrome.tabs.Tab,
+  origin: string,
+  id: string,
+): Promise<string | undefined> {
   return scriptResult(tab, readKalibrrPostingLocation, [origin, id]).catch(() => "");
 }
 
-function kalibrrSalary(job) {
-  if (job.salaryShown !== true || !/^[A-Z]{3}$/.test(job.salaryCurrency)) return "";
-  const values = [job.baseSalary, job.maximumSalary].filter((value) => Number.isFinite(value) && value > 0);
+// The salary range Kalibrr shows, formatted in its currency, or "" when the posting hides it.
+function kalibrrSalary(job: RawObject): string {
+  const currency = job.salaryCurrency as string;
+  if (job.salaryShown !== true || !/^[A-Z]{3}$/.test(currency)) return "";
+  const values = [job.baseSalary, job.maximumSalary].filter(
+    (value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0,
+  );
   if (!values.length) return "";
-  const format = new Intl.NumberFormat(job.salaryCurrency === "IDR" ? "id-ID" : "en", {
+  const format = new Intl.NumberFormat(currency === "IDR" ? "id-ID" : "en", {
     style: "currency",
-    currency: job.salaryCurrency,
+    currency,
     maximumFractionDigits: 2,
   });
   const range = [...new Set(values)]
@@ -163,12 +221,12 @@ function kalibrrSalary(job) {
 
 // Turns the applications read from Kalibrr into rows for the sync. Rows without a valid id,
 // company code, slug or applied date are dropped.
-export function kalibrrRows(payload) {
+export function kalibrrRows(payload: { jobs: RawObject[] }): SourceRow[] {
   return payload.jobs.flatMap((job) => {
-    const validSegment = (value) =>
+    const validSegment = (value: unknown): value is string =>
       typeof value === "string" && value.length <= 200 && /^[^/\\]+$/.test(value) && ![".", ".."].includes(value);
     if (
-      !/^\d{1,24}$/.test(job?.id ?? "") ||
+      !/^\d{1,24}$/.test(String(job?.id ?? "")) ||
       !validSegment(job.companyCode) ||
       !validSegment(job.slug) ||
       !date(job.appliedAt)
@@ -185,7 +243,7 @@ export function kalibrrRows(payload) {
           "https://www.kalibrr.id/c/" +
           encodeURIComponent(job.companyCode) +
           "/jobs/" +
-          job.id +
+          String(job.id) +
           "/" +
           encodeURIComponent(job.slug),
         jobClosed: typeof job.jobClosed === "boolean" ? job.jobClosed : undefined,

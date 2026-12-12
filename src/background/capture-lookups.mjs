@@ -2,7 +2,7 @@
 // The lookups run outside the vault queue because they wait on the network; the update is applied
 // only if nothing changed meanwhile.
 import { readVault } from "../vault/storage.ts";
-import { fetchKalibrrPostingLocation } from "../job-boards/history/kalibrr.mjs";
+import { fetchKalibrrPostingLocation } from "../job-boards/history/kalibrr.ts";
 import { loadIndeedCaptureDetails } from "../job-boards/history/indeed-posting.mjs";
 import { loadJobStreetPostingDetails } from "../job-boards/history/jobstreet-posting.mjs";
 import { hasAccess, postingId } from "../job-boards/platforms.ts";
