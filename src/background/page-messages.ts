@@ -90,11 +90,9 @@ const handlers: Record<string, (context: MessageContext) => Promise<Reply>> = {
   ONWARD_GLINTS_SUBMITTED: saveGlintsDetails,
   ONWARD_GLINTS_MODAL_CONFIRM: saveGlintsDetails,
   ONWARD_KALIBRR_SUBMITTED: saveKalibrrSubmission,
-  ONWARD_LINKEDIN_CONFIRM_EXTERNAL: (context) =>
-    saveRows(context, { jobs: [context.message.job], stage: "applied" }),
+  ONWARD_LINKEDIN_CONFIRM_EXTERNAL: (context) => saveRows(context, { jobs: [context.message.job], stage: "applied" }),
   ONWARD_INDEED_STATUS: (context) => saveRows(context, { jobs: [context.message.job] }),
-  ONWARD_FLOW_READ: ({ key, session, platform, sender }) =>
-    readFlow({ key, sessionId: session.id, platform, sender }),
+  ONWARD_FLOW_READ: ({ key, session, platform, sender }) => readFlow({ key, sessionId: session.id, platform, sender }),
   ONWARD_FLOW_WRITE: ({ key, session, platform, sender, message }) =>
     writeFlow({ key, sessionId: session.id, platform, sender, payload: message.payload as FlowPayload | undefined }),
 };

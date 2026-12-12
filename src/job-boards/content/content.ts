@@ -588,11 +588,7 @@ if (capturePlatform === "LinkedIn") {
   }, 500);
 } else if (capturePlatform === "Kalibrr") {
   window.addEventListener("message", (event) => {
-    if (
-      event.source !== window ||
-      event.origin !== location.origin ||
-      event.data?.type !== "onward:kalibrr-submitted"
-    )
+    if (event.source !== window || event.origin !== location.origin || event.data?.type !== "onward:kalibrr-submitted")
       return;
     void sendCaptureMessage({ type: "ONWARD_KALIBRR_SUBMITTED", job: event.data.job });
   });
