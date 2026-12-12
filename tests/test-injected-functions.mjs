@@ -98,7 +98,7 @@ test("the free-identifier check catches a reference to a module helper", () => {
 });
 
 test("every function passed to executeScript is checked here", async () => {
-  const files = (await readdir("src", { recursive: true })).filter((file) => /\.(m?js|ts)$/.test(file));
+  const files = (await readdir("src", { recursive: true })).filter((file) => /\.tsx?$/.test(file));
   const passed = new Set();
   for (const file of files) {
     const text = await readFile(join("src", file), "utf8");
