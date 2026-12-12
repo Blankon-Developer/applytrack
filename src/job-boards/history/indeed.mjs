@@ -1,6 +1,6 @@
 // Reading Indeed application history from the signed-in My Jobs pages.
-import { indeedMyJobs } from "../boards/indeed.mjs";
-import { date, text } from "../row-values.mjs";
+import { indeedMyJobs } from "../boards/indeed.ts";
+import { date, text } from "../row-values.ts";
 
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 async function readIndeedSnapshot(tabId) {

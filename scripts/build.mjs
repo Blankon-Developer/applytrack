@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
-import { jobBoards } from "../src/job-boards/boards/index.mjs";
+import { jobBoards } from "../src/job-boards/boards/index.ts";
 
 const root = await realpath(fileURLToPath(new URL("../", import.meta.url)));
 const source = join(root, "src");

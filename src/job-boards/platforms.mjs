@@ -1,4 +1,4 @@
-﻿import { jobBoards } from "./boards/index.mjs";
+﻿import { jobBoards } from "./boards/index.ts";
 
 // Host permissions of each job board, by name.
 export const boards = Object.fromEntries(Object.entries(jobBoards).map(([name, board]) => [name, board.origins]));

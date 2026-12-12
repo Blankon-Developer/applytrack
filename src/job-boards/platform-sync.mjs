@@ -1,6 +1,6 @@
 ﻿import { findDuplicate, statuses } from "../applications/model.mjs";
 import { platformForUrl, postingId } from "./platforms.mjs";
-import { date, text } from "./row-values.mjs";
+import { date, text } from "./row-values.ts";
 import { boardHistories } from "./history/index.mjs";
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);

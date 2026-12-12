@@ -9,7 +9,7 @@
 
 import type { ApplicationStatus } from "@/applications/status";
 
-import type { jobBoards } from "../boards/index.mjs";
+import type { jobBoards } from "../boards/index.ts";
 
 /** A supported job board, as registered in src/job-boards/boards. */
 export type PlatformName = keyof typeof jobBoards;

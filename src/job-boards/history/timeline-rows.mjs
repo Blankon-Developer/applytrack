@@ -1,7 +1,7 @@
 // Glints and JobStreet report each application's status timeline. The rows keep that timeline,
 // mapped to ApplyTrack statuses, and take the latest step as the current status.
 import { mapPlatformStatus } from "../parsers/index.ts";
-import { date, text } from "../row-values.mjs";
+import { date, text } from "../row-values.ts";
 
 export function timelineRows(platform, rawRows) {
   return rawRows.map((row) => {
