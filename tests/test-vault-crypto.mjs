@@ -5,6 +5,7 @@ import {
   OutdatedFormatError, protect, recoveryCode, requirePassphrase, requireVaultPassword, unprotect,
 } from "../src/vault/crypto.mjs";
 import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.mjs";
+import { throttleMessage, unlockDelay } from "../src/vault/throttle.mjs";
 import { argon2id } from "hash-wasm";
 
 const PURPOSE = "applytrack-password-v1";
@@ -167,4 +168,12 @@ test("the AES-GCM associated data covers purpose, version, and KDF parameters", 
   assert.deepEqual(new Uint8Array(await decrypt(PURPOSE + "|v2|argon2id|m=65536|t=3|p=1")), value);
   await assert.rejects(decrypt(PURPOSE));
   await assert.rejects(decrypt(PURPOSE + "|v3|argon2id|m=65536|t=3|p=1"));
+});
+
+test("unlockDelay allows five free attempts, then backs off exponentially up to five minutes", () => {
+  assert.deepEqual([0, 1, 5, 6, 7, 10, 13, 14, 50].map(unlockDelay),
+    [0, 0, 0, 2000, 4000, 32000, 256000, 300000, 300000]);
+  assert.equal(unlockDelay(undefined), 0);
+  assert.equal(throttleMessage(1), "Too many attempts. Try again in 1 second.");
+  assert.equal(throttleMessage(31500), "Too many attempts. Try again in 32 seconds.");
 });
