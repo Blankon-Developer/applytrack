@@ -1,6 +1,6 @@
 ﻿import { LOCK_ALARM, serialize, sessionKey } from "./vault-session.ts";
 import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.ts";
-import { forgetFlow } from "./apply-flow.mjs";
+import { forgetFlow } from "./apply-flow.ts";
 import { handleVaultRequest } from "./vault-actions.mjs";
 import { acceptsPageMessage } from "./message-rules.ts";
 import { handlePageMessage } from "./page-messages.mjs";

@@ -39,7 +39,7 @@ import {
 } from "./vault-session.ts";
 import { refreshReminders } from "./reminder-alerts.ts";
 import { pendingSyncKeys, retryActiveBoard } from "./board-sync.mjs";
-import { readCapturePanel } from "./capture-draft.mjs";
+import { readCapturePanel } from "./capture-draft.ts";
 
 const MAX_BULK_SELECTION = 100;
 

@@ -4,6 +4,9 @@
 import { indeedMyJobs } from "../job-boards/boards/indeed.ts";
 import { linkedInStage } from "../job-boards/platforms.ts";
 
+/** A sender the worker accepted: a supported board's top frame in a tab. */
+export type PageSender = chrome.runtime.MessageSender & { url: string; tab: chrome.tabs.Tab & { id: number } };
+
 /** The page a message came from: the tab's URL and the board it belongs to. */
 export type SenderPage = { platform: string | undefined; url: string };
 type Rule = (page: SenderPage) => boolean;

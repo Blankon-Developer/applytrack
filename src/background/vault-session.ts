@@ -6,7 +6,7 @@ import { writeVault } from "../vault/storage.ts";
 import type { VaultRecord } from "../vault/storage.ts";
 import type { Settings, VaultData } from "../applications/types.ts";
 import { throttleMessage, unlockDelay } from "../vault/throttle.ts";
-import { FLOW_PREFIX } from "./apply-flow.mjs";
+import { FLOW_PREFIX } from "./apply-flow.ts";
 
 const SESSION = "vaultSession";
 export const UNLOCK_THROTTLE = "unlockThrottle";
@@ -71,16 +71,19 @@ export async function sessionKey(): Promise<Bytes | null> {
 }
 
 // Decrypts the vault data with the session key, normalizing values saved by older versions.
-export async function openData(record: VaultRecord | undefined): Promise<{ key: Bytes; data: VaultData }> {
+// Fails when there is no vault or it is locked.
+export async function openData(
+  record: VaultRecord | undefined,
+): Promise<{ record: VaultRecord; key: Bytes; data: VaultData }> {
   const key = record && (await sessionKey());
-  if (!key) throw new Error("Unlock ApplyTrack to continue.");
+  if (!record || !key) throw new Error("Unlock ApplyTrack to continue.");
   const data = await decryptVault<VaultData>(key, record.payload);
   for (const application of data.applications) {
     if (application.platform === "Glints" && /^contractor$/i.test(application.employmentType ?? "")) {
       application.employmentType = "Contract";
     }
   }
-  return { key, data };
+  return { record, key, data };
 }
 
 // Encrypts the data and stores it as the next revision of the vault record.

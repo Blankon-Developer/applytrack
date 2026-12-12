@@ -9,10 +9,10 @@ import { encryptVault } from "../vault/crypto.ts";
 import { readVault } from "../vault/storage.ts";
 import { hasAccess, postingId } from "../job-boards/platforms.ts";
 import { activeSession, INDEED_DETAILS, openData, saveData, serialize } from "./vault-session.ts";
-import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
-import { readFlow, writeFlow } from "./apply-flow.mjs";
+import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.ts";
+import { readFlow, writeFlow } from "./apply-flow.ts";
 import { loadGlintsModalDetails, loadGlintsSubmissionDetails } from "./glints-capture.mjs";
-import { fillCaptureMetadata, fillKalibrrCaptureLocation } from "./capture-lookups.mjs";
+import { fillCaptureMetadata, fillKalibrrCaptureLocation } from "./capture-lookups.ts";
 
 const SKIPPED = { skipped: true };
 const MAX_CACHED_INDEED_DETAILS = 100;

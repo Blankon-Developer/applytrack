@@ -12,7 +12,7 @@ import {
   reconcileScripts,
 } from "../job-boards/platforms.ts";
 import { activeSession, openData, serialize } from "./vault-session.ts";
-import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
+import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.ts";
 
 const boardSyncs = new Map();
 const pendingSyncKey = (platform) => "pending-sync:" + platform;

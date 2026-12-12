@@ -7,7 +7,8 @@ import type { PlatformName } from "./parsers/platform.ts";
 import type { ApplicationStatus } from "../applications/status.ts";
 import type { ApplicationRecord, StatusChange, VaultData } from "../applications/types.ts";
 
-type Trigger = "sync" | "capture";
+/** What started the save: a history sync, an auto-capture on a board page, or "Capture this job". */
+export type Trigger = "sync" | "auto" | "capture";
 type TimelineEvent = Omit<StatusChange, "id" | "oldStatus">;
 
 /** A row after cleanCandidate accepted it: the fields applyPlatformRows reads. */
