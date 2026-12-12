@@ -29,6 +29,7 @@ import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 import { loadGlintsModalDetails, loadGlintsSubmissionDetails, readGlintsCaptureDetails } from "./glints-capture.mjs";
 import { forgetFlow, readFlow, writeFlow } from "./apply-flow.mjs";
+import { fillCaptureMetadata, fillKalibrrCaptureLocation } from "./capture-lookups.mjs";
 import { forgetRevokedSyncs, pendingSyncKeys, retryActiveBoard, retryBoardSync, syncBoard } from "./board-sync.mjs";
 import {
   emptyData,
@@ -43,9 +44,7 @@ import {
 } from "../applications/model.mjs";
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
 import { readJobPage } from "../job-boards/capture.mjs";
-import { loadIndeedCaptureDetails } from "../job-boards/indeed-posting.mjs";
-import { loadJobStreetPostingDetails } from "../job-boards/jobstreet-posting.mjs";
-import { acceptJobStreetRows, fetchKalibrrPostingLocation } from "../job-boards/board-readers.mjs";
+import { acceptJobStreetRows } from "../job-boards/board-readers.mjs";
 import {
   boards,
   hasAccess,
@@ -89,46 +88,6 @@ async function capture(tabId) {
   } catch {
     return draft;
   }
-}
-
-async function fillKalibrrCaptureLocation(sender, { jobId, applicationId, sessionId }) {
-  const location = await fetchKalibrrPostingLocation(sender.tab, new URL(sender.url).origin, jobId);
-  if (typeof location !== "string" || !location.trim()) return;
-  await serialize(async () => {
-    if ((await activeSession())?.id !== sessionId || !(await hasAccess("Kalibrr"))) return;
-    const record = await readVault();
-    const { key, data } = await openData(record);
-    if (data.settings.autoCapture?.Kalibrr !== true) return;
-    const item = data.applications.find(({ id }) => id === applicationId);
-    if (!item || item.location || postingId("Kalibrr", item.jobUrl) !== jobId) return;
-    item.location = location.trim().slice(0, 200);
-    item.updatedAt = new Date().toISOString();
-    await saveData(record, key, data);
-  });
-}
-
-async function fillCaptureMetadata({ platform, jobId, applicationId, sessionId, needsSalary, needsType }) {
-  const fields =
-    platform === "JobStreet"
-      ? await loadJobStreetPostingDetails(jobId)
-      : await loadIndeedCaptureDetails(jobId, { needsSalary, needsType });
-  if (!fields.salary && !fields.employmentType && !fields.location) return;
-  await serialize(async () => {
-    if ((await activeSession())?.id !== sessionId || !(await hasAccess(platform))) return;
-    const record = await readVault();
-    const { key, data } = await openData(record);
-    if (data.settings.autoCapture?.[platform] !== true) return;
-    const item = data.applications.find(({ id }) => id === applicationId);
-    if (!item || item.platform !== platform || postingId(platform, item.jobUrl) !== jobId) return;
-    if (!(
-      (!item.salary && fields.salary) ||
-      (!item.employmentType && fields.employmentType) ||
-      (!item.location && fields.location)
-    ))
-      return;
-    Object.assign(item, fillMissingJobDetails(item, fields), { updatedAt: new Date().toISOString() });
-    await saveData(record, key, data);
-  });
 }
 
 async function platformMessage(message, sender, platform) {
