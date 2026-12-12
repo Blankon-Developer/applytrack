@@ -74,8 +74,8 @@ export function ReminderList({ reminders }: { reminders: Reminder[] }) {
         </h2>
         {pending.length === 0 ? (
           <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-white/[0.03] dark:text-zinc-400">
-            Nothing pending. Follow-up reminders are created automatically when an
-            application has had no update for 14 days.
+            Nothing pending. Follow-up reminders are created automatically when an application has had no update for 14
+            days.
           </p>
         ) : (
           <ul className="space-y-2.5">
@@ -91,9 +91,7 @@ export function ReminderList({ reminders }: { reminders: Reminder[] }) {
                   >
                     {r.application.jobTitle} · {r.application.companyName}
                   </Link>
-                  <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-300">
-                    {r.message}
-                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-300">{r.message}</p>
                   <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                     <CalendarClock className="h-3 w-3" /> Due {formatDate(r.dueAt)}
                   </p>
@@ -122,9 +120,7 @@ export function ReminderList({ reminders }: { reminders: Reminder[] }) {
 
       {resolved.length > 0 && (
         <section className="card p-5">
-          <h2 className="mb-3 text-sm font-semibold text-[#1C1C1C] dark:text-white">
-            Resolved ({resolved.length})
-          </h2>
+          <h2 className="mb-3 text-sm font-semibold text-[#1C1C1C] dark:text-white">Resolved ({resolved.length})</h2>
           <ul className="divide-y divide-slate-100 dark:divide-white/[0.06]">
             {resolved.map((r) => (
               <li

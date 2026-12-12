@@ -1,11 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createBackup, decryptVault, encryptVault, newDataKey, normalizeCode, openBackup,
-  OutdatedFormatError, protect, recoveryCode, requirePassphrase, requireVaultPassword, unprotect,
-} from "../src/vault/crypto.mjs";
-import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.mjs";
-import { throttleMessage, unlockDelay } from "../src/vault/throttle.mjs";
+  createBackup,
+  decryptVault,
+  encryptVault,
+  newDataKey,
+  normalizeCode,
+  openBackup,
+  OutdatedFormatError,
+  protect,
+  recoveryCode,
+  requirePassphrase,
+  requireVaultPassword,
+  unprotect,
+} from "../src/vault/crypto.ts";
+import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.ts";
+import { throttleMessage, unlockDelay } from "../src/vault/throttle.ts";
 import { argon2id } from "hash-wasm";
 
 const PURPOSE = "applytrack-password-v1";
@@ -60,10 +70,12 @@ test("backup round-trips and rejects a wrong passphrase", async () => {
   const backup = await createBackup("a long backup passphrase", data);
   assert.equal(backup.format, "applytrack-backup");
   assert.deepEqual(await openBackup("a long backup passphrase", backup), data);
-  await assert.rejects(openBackup("another long passphrase", backup),
-    { message: "The backup passphrase is incorrect or the file is damaged." });
-  await assert.rejects(openBackup("a long backup passphrase", { ...backup, format: "other" }),
-    { message: "This backup format is unsupported." });
+  await assert.rejects(openBackup("another long passphrase", backup), {
+    message: "The backup passphrase is incorrect or the file is damaged.",
+  });
+  await assert.rejects(openBackup("a long backup passphrase", { ...backup, format: "other" }), {
+    message: "This backup format is unsupported.",
+  });
 });
 
 test("recovery codes are 128-bit hex and normalize", () => {
@@ -85,8 +97,13 @@ test("password and passphrase length limits", () => {
 test("hash-wasm matches the Argon2id reference test vector", async () => {
   // phc-winner-argon2 src/test.c: argon2id v=19, t=2, m=65536, p=1, "password", "somesalt".
   const hash = await argon2id({
-    password: "password", salt: "somesalt", iterations: 2, memorySize: 65536, parallelism: 1,
-    hashLength: 32, outputType: "hex",
+    password: "password",
+    salt: "somesalt",
+    iterations: 2,
+    memorySize: 65536,
+    parallelism: 1,
+    hashLength: 32,
+    outputType: "hex",
   });
   assert.equal(hash, "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7");
 });
@@ -94,7 +111,10 @@ test("hash-wasm matches the Argon2id reference test vector", async () => {
 async function sealsWith(key, otherKey) {
   const iv = new Uint8Array(12);
   const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, value);
-  return crypto.subtle.decrypt({ name: "AES-GCM", iv }, otherKey, sealed).then(() => true, () => false);
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv }, otherKey, sealed).then(
+    () => true,
+    () => false,
+  );
 }
 
 test("deriveAesKey is deterministic and depends on secret, salt, and parameters", async () => {
@@ -118,9 +138,16 @@ test("deriveAesKey treats composed and decomposed Unicode passwords alike", asyn
 test("checkKdf accepts the defaults and rejects unsafe parameters", () => {
   assert.equal(checkKdf(ARGON2ID), ARGON2ID);
   for (const params of [
-    undefined, {}, { ...ARGON2ID, name: "argon2i" }, { ...ARGON2ID, p: 4 },
-    { ...ARGON2ID, m: 4096 }, { ...ARGON2ID, m: 1 << 20 }, { ...ARGON2ID, m: "65536" },
-    { ...ARGON2ID, t: 0 }, { ...ARGON2ID, t: 11 }, { ...ARGON2ID, t: 1.5 },
+    undefined,
+    {},
+    { ...ARGON2ID, name: "argon2i" },
+    { ...ARGON2ID, p: 4 },
+    { ...ARGON2ID, m: 4096 },
+    { ...ARGON2ID, m: 1 << 20 },
+    { ...ARGON2ID, m: "65536" },
+    { ...ARGON2ID, t: 0 },
+    { ...ARGON2ID, t: 11 },
+    { ...ARGON2ID, t: 1.5 },
   ]) {
     assert.throws(() => checkKdf(params), { message: "Invalid encrypted data." }, JSON.stringify(params));
   }
@@ -145,8 +172,9 @@ test("unprotect rejects envelopes from the PBKDF2 format as outdated", async () 
 test("unprotect refuses out-of-bounds KDF parameters before deriving", async () => {
   const envelope = await protect(secret, value, PURPOSE);
   const started = performance.now();
-  await assert.rejects(unprotect(secret, { ...envelope, kdf: { ...ARGON2ID, m: 1 << 22 } }, PURPOSE),
-    { message: "Invalid encrypted data." });
+  await assert.rejects(unprotect(secret, { ...envelope, kdf: { ...ARGON2ID, m: 1 << 22 } }, PURPOSE), {
+    message: "Invalid encrypted data.",
+  });
   assert.ok(performance.now() - started < 50);
 });
 
@@ -160,19 +188,26 @@ test("the AES-GCM associated data covers purpose, version, and KDF parameters", 
   const envelope = await protect(secret, value, PURPOSE);
   const salt = Uint8Array.from(atob(envelope.salt), (character) => character.charCodeAt(0));
   const key = await deriveAesKey(secret, salt, envelope.kdf);
-  const decrypt = (additional) => crypto.subtle.decrypt({
-    name: "AES-GCM",
-    iv: Uint8Array.from(atob(envelope.iv), (character) => character.charCodeAt(0)),
-    additionalData: new TextEncoder().encode(additional),
-  }, key, Uint8Array.from(atob(envelope.ciphertext), (character) => character.charCodeAt(0)));
+  const decrypt = (additional) =>
+    crypto.subtle.decrypt(
+      {
+        name: "AES-GCM",
+        iv: Uint8Array.from(atob(envelope.iv), (character) => character.charCodeAt(0)),
+        additionalData: new TextEncoder().encode(additional),
+      },
+      key,
+      Uint8Array.from(atob(envelope.ciphertext), (character) => character.charCodeAt(0)),
+    );
   assert.deepEqual(new Uint8Array(await decrypt(PURPOSE + "|v2|argon2id|m=65536|t=3|p=1")), value);
   await assert.rejects(decrypt(PURPOSE));
   await assert.rejects(decrypt(PURPOSE + "|v3|argon2id|m=65536|t=3|p=1"));
 });
 
 test("unlockDelay allows five free attempts, then backs off exponentially up to five minutes", () => {
-  assert.deepEqual([0, 1, 5, 6, 7, 10, 13, 14, 50].map(unlockDelay),
-    [0, 0, 0, 2000, 4000, 32000, 256000, 300000, 300000]);
+  assert.deepEqual(
+    [0, 1, 5, 6, 7, 10, 13, 14, 50].map(unlockDelay),
+    [0, 0, 0, 2000, 4000, 32000, 256000, 300000, 300000],
+  );
   assert.equal(unlockDelay(undefined), 0);
   assert.equal(throttleMessage(1), "Too many attempts. Try again in 1 second.");
   assert.equal(throttleMessage(31500), "Too many attempts. Try again in 32 seconds.");

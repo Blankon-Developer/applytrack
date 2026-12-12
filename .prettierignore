@@ -1,0 +1,8 @@
+dist/
+out/
+.extension-build-*/
+package-lock.json
+src/assets/
+docs/
+*.md
+*.html

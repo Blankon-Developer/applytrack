@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Branded Google Chrome ignores --load-extension, so the extension suite runs on Chromium.
+      - name: Install Chromium
+        id: chromium
+        run: |
+          # Ubuntu 24.04 blocks the user namespaces the Chromium sandbox needs unless this is turned off.
+          echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          installed=$(npx --yes @puppeteer/browsers install chromium@latest --path "$RUNNER_TEMP/browsers" | tail -n 1)
+          echo "path=${installed#* }" >> "$GITHUB_OUTPUT"
+      - run: npm run test:chromium -- "${{ steps.chromium.outputs.path }}"

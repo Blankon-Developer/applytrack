@@ -7,13 +7,8 @@ export default async function InsightsPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader
-        title="Insights"
-        description="Your search, summarized — what happened, and what to do next."
-      />
-      <InsightPanel
-        initialReport={report ? JSON.parse(JSON.stringify(report)) : null}
-      />
+      <PageHeader title="Insights" description="Your search, summarized — what happened, and what to do next." />
+      <InsightPanel initialReport={report ? JSON.parse(JSON.stringify(report)) : null} />
     </div>
   );
 }

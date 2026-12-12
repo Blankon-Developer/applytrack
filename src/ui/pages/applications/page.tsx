@@ -1,15 +1,8 @@
 import Link from "@/ui/navigation";
 import { BriefcaseBusiness } from "lucide-react";
-import {
-  listApplications,
-  type ApplicationSortField,
-  type SortDirection,
-} from "@/ui/data";
+import { listApplications, type ApplicationSortField, type SortDirection } from "@/ui/data";
 import { ApplicationFilters } from "@/ui/components/applications/application-filters";
-import {
-  ApplicationsTable,
-  type ApplicationTableRow,
-} from "@/ui/components/applications/applications-table";
+import { ApplicationsTable, type ApplicationTableRow } from "@/ui/components/applications/applications-table";
 import { EmptyState, PageHeader } from "@/ui/components/ui/primitives";
 import type { ApplicationStatus } from "@/applications/status";
 
@@ -27,20 +20,14 @@ const VALID_SORT_FIELDS = new Set<ApplicationSortField>([
 
 const PAGE_SIZE = 20;
 
-export default async function ApplicationsPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
+export default async function ApplicationsPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const get = (k: string) =>
-    typeof sp[k] === "string" ? (sp[k] as string) : undefined;
+  const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
 
   const rawPage = Number(get("page") ?? 1);
   const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.trunc(rawPage) : 1;
   const rawSortBy = get("sortBy") as ApplicationSortField | undefined;
-  const sortBy: ApplicationSortField =
-    rawSortBy && VALID_SORT_FIELDS.has(rawSortBy) ? rawSortBy : "appliedAt";
+  const sortBy: ApplicationSortField = rawSortBy && VALID_SORT_FIELDS.has(rawSortBy) ? rawSortBy : "appliedAt";
   const sortDir: SortDirection = get("sortDir") === "asc" ? "asc" : "desc";
 
   const { items, total } = await listApplications({

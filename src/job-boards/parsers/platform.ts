@@ -1,6 +1,6 @@
 /**
  * Platform-agnostic candidate model shared by every import/sync source
- * (Glints and JobStreet extension sync, plus local diagnostics).
+ * (Glints and JobStreet extension sync).
  *
  * A "candidate" is one submitted application as the *platform* sees it —
  * raw statuses are kept verbatim (e.g. Glints `IN_REVIEW`, JobStreet
@@ -9,7 +9,10 @@
 
 import type { ApplicationStatus } from "@/applications/status";
 
-export type PlatformName = "Glints" | "JobStreet" | "LinkedIn" | "Kalibrr";
+import type { jobBoards } from "../boards/index.ts";
+
+/** A supported job board, as registered in src/job-boards/boards. */
+export type PlatformName = keyof typeof jobBoards;
 
 /** One entry of a platform's status timeline. */
 export type PlatformStatusEvent = {
@@ -58,7 +61,7 @@ function statusKey(raw?: string | null): string {
  * NEW | IN_REVIEW | ASSESSMENT | INTERVIEWING | OFFERED | HIRED | REJECTED.
  * Keys are normalized (punctuation-free uppercase).
  */
-export const GLINTS_STATUS_MAP: Record<string, ApplicationStatus> = {
+const GLINTS_STATUS_MAP: Record<string, ApplicationStatus> = {
   NEW: "APPLIED",
   INREVIEW: "HR_SCREENING",
   ASSESSMENT: "TECHNICAL_TEST",
@@ -74,7 +77,7 @@ export const GLINTS_STATUS_MAP: Record<string, ApplicationStatus> = {
  * mappings for the rest of SEEK's application lifecycle. Anything unknown
  * stays at APPLIED (the raw status is preserved in the history note).
  */
-export const JOBSTREET_STATUS_MAP: Record<string, ApplicationStatus> = {
+const JOBSTREET_STATUS_MAP: Record<string, ApplicationStatus> = {
   APPLIED: "APPLIED",
   VIEWED: "HR_SCREENING",
   VIEWEDBYHIRER: "HR_SCREENING",
@@ -106,6 +109,8 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
   Glints: GLINTS_STATUS_MAP,
   JobStreet: JOBSTREET_STATUS_MAP,
   LinkedIn: { APPLIED: "APPLIED", CLICKEDAPPLY: "CLICKED_APPLY" },
+  // Indeed's My Jobs already reports ApplyTrack statuses (see history/indeed.mjs).
+  Indeed: {},
   Kalibrr: {
     APPLICATIONCOMPLETE: "APPLIED",
     FORREVIEW: "HR_SCREENING",
@@ -118,15 +123,7 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
  * Map a raw platform status to ApplyTrack's canonical status.
  * Unknown statuses stay at APPLIED — the raw status is kept in history notes.
  */
-export function mapPlatformStatus(
-  platform: PlatformName,
-  raw?: string | null,
-): ApplicationStatus {
+export function mapPlatformStatus(platform: PlatformName, raw?: string | null): ApplicationStatus {
   const mapped = STATUS_MAPS[platform][statusKey(raw)];
   return mapped ?? "APPLIED";
-}
-
-/** Human label of the platform for UI copy ("Glints"/"JobStreet"). */
-export function platformLabel(p: PlatformName): string {
-  return p;
 }
