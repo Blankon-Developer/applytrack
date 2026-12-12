@@ -213,39 +213,73 @@ export function importExcelApplications(data: VaultData, rows: unknown, now = ne
   return { applications, added: applications.length, duplicates: rows.length - applications.length };
 }
 
+/** Statuses the extension sets on its own before or when an application is submitted. */
+const BEFORE_SUBMIT: ApplicationStatus[] = ["SAVED", "CLICKED_APPLY"];
+const SET_BY_EXTENSION: ApplicationStatus[] = [...BEFORE_SUBMIT, "APPLIED"];
+
+/**
+ * Whether this save is the user choosing a status by hand. Board sync keeps a manual status
+ * instead of overwriting it. Moving from saved or clicked to applied is what capture does on
+ * submit, so it does not count.
+ */
+function isManualStatusChange(current: ApplicationRecord | undefined, next: ApplicationStatus): boolean {
+  if (!current) return !SET_BY_EXTENSION.includes(next);
+  if (current.status === next) return false;
+  return !(BEFORE_SUBMIT.includes(current.status) && next === "APPLIED");
+}
+
+/**
+ * The status history with one more entry when the status changed (or the application is new).
+ * The note is only read, and validated, when an entry is added.
+ */
+function nextHistory(
+  current: ApplicationRecord | undefined,
+  next: ApplicationStatus,
+  note: unknown,
+  now: string,
+): StatusChange[] {
+  const history = current?.history.slice() ?? [];
+  if (current?.status !== next) {
+    history.push({
+      id: crypto.randomUUID(),
+      oldStatus: current?.status ?? null,
+      newStatus: next,
+      changedAt: now,
+      note: field(note, 500),
+    });
+  }
+  return history;
+}
+
+/**
+ * Applied-date flags after an edit. An unknown or approximate date (from import or sync) stays
+ * that way until the user enters a different date, which is then taken as exact.
+ */
+function appliedDateFlags(current: ApplicationRecord | undefined, input: Input, entry: ApplicationDetails) {
+  const dateEdited = Boolean(current && input.appliedAt && entry.appliedAt !== current.appliedAt);
+  return {
+    appliedAtUnknown: current?.appliedAtUnknown === true && (!input.appliedAt || entry.appliedAt === current.appliedAt),
+    appliedAtApproximate: dateEdited ? false : entry.appliedAtApproximate,
+  };
+}
+
 export function saveApplication(data: VaultData, input: Input): { id: string } | { duplicate: string } {
   const current = data.applications.find((entry) => entry.id === input.id);
   if (input.id && !current) throw new Error("This application no longer exists.");
   const entry = { ...application({ ...current, ...input }), id: current?.id ?? crypto.randomUUID() };
   const duplicate = findDuplicate(data.applications, entry);
   if (duplicate) return { duplicate: duplicate.id };
+
   const now = new Date().toISOString();
-  const history: StatusChange[] = current?.history.slice() ?? [];
-  if (current?.status !== entry.status)
-    history.push({
-      id: crypto.randomUUID(),
-      oldStatus: current?.status ?? null,
-      newStatus: entry.status,
-      changedAt: now,
-      note: field(input.statusNote, 500),
-    });
-  const manuallyChanged =
-    current &&
-    current.status !== entry.status &&
-    !(["SAVED", "CLICKED_APPLY"].includes(current.status) && entry.status === "APPLIED");
+  const statusChanged = current?.status !== entry.status;
   const result: ApplicationRecord = {
     ...entry,
-    appliedAtUnknown: current?.appliedAtUnknown === true && (!input.appliedAt || entry.appliedAt === current.appliedAt),
-    appliedAtApproximate:
-      current && input.appliedAt && entry.appliedAt !== current.appliedAt ? false : entry.appliedAtApproximate,
-    statusManual:
-      entry.statusManual ||
-      Boolean(manuallyChanged) ||
-      (!current && !["SAVED", "CLICKED_APPLY", "APPLIED"].includes(entry.status)),
-    history,
+    ...appliedDateFlags(current, input, entry),
+    statusManual: entry.statusManual || isManualStatusChange(current, entry.status),
+    history: nextHistory(current, entry.status, input.statusNote, now),
     updatedAt: now,
     createdAt: entry.createdAt ?? now,
-    lastStatusChangeAt: current?.status === entry.status ? entry.lastStatusChangeAt : now,
+    lastStatusChangeAt: statusChanged ? now : entry.lastStatusChangeAt,
   };
   if (current) data.applications[data.applications.indexOf(current)] = result;
   else data.applications.push(result);
