@@ -2,17 +2,56 @@
 import { platformForUrl, postingId } from "./platforms.ts";
 import { date, text } from "./row-values.ts";
 import { boardHistories } from "./history/index.ts";
+import type { SourceRow } from "./row-values.ts";
+import type { PlatformName } from "./parsers/platform.ts";
+import type { ApplicationStatus } from "../applications/status.ts";
+import type { ApplicationRecord, StatusChange, VaultData } from "../applications/types.ts";
+
+type Trigger = "sync" | "capture";
+type TimelineEvent = Omit<StatusChange, "id" | "oldStatus">;
+
+/** A row after cleanCandidate accepted it: the fields applyPlatformRows reads. */
+type SyncRow = {
+  platform: string;
+  jobUrl: string;
+  jobTitle: string;
+  companyName: string;
+  status: ApplicationStatus;
+  location: string;
+  companyLocation: string;
+  employmentType: string;
+  salary: string;
+  externalId?: string;
+  jobFlag?: string;
+  appliedAt: string;
+  observedAt?: string;
+  reportedAppliedAt?: string;
+  appliedAtApproximate?: boolean;
+  explicitReset?: boolean;
+  doNotCreate?: boolean;
+  jobClosed?: unknown;
+  jobClosedAt?: unknown;
+  timeline?: TimelineEvent[];
+};
+
+export type SyncSummary = {
+  created: number;
+  updated: number;
+  unchanged: number;
+  conflicts: { title: string; reason: string }[];
+  skipped: number;
+};
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);
 const terminal = new Set(["OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
 
-function cleanCandidate(platform, row, now) {
+function cleanCandidate(platform: string, row: SourceRow, now: string): SyncRow | undefined {
   const jobUrl = text(row?.jobUrl, 2000);
   if (platformForUrl(jobUrl) !== platform) return undefined;
   const url = new URL(jobUrl);
   if (url.username || url.password) return undefined;
   const id = postingId(platform, jobUrl);
-  if (!id || !Object.hasOwn(statuses, row.status)) return undefined;
+  if (!id || !Object.hasOwn(statuses, row.status as string)) return undefined;
   const jobTitle = text(row.jobTitle);
   const companyName = text(row.companyName);
   if (!jobTitle || !companyName) return undefined;
@@ -32,15 +71,18 @@ function cleanCandidate(platform, row, now) {
     appliedAt: date(row.appliedAt) ?? now,
     observedAt: date(row.observedAt),
     reportedAppliedAt: date(row.appliedAt),
-  };
+  } as SyncRow;
 }
 
-export function sourceRows(platform, payload, trigger) {
+export function sourceRows(platform: string, payload: unknown, trigger: Trigger): SourceRow[] {
   if (trigger === "capture") {
     return [
       {
-        ...payload,
-        status: platform === "LinkedIn" && payload?.clickedApply === true ? "CLICKED_APPLY" : "APPLIED",
+        ...(payload as SourceRow),
+        status:
+          platform === "LinkedIn" && (payload as SourceRow | undefined)?.clickedApply === true
+            ? "CLICKED_APPLY"
+            : "APPLIED",
         timeline: undefined,
         observedAt: undefined,
         explicitReset: false,
@@ -50,11 +92,14 @@ export function sourceRows(platform, payload, trigger) {
       },
     ];
   }
-  return Object.hasOwn(boardHistories, platform) ? boardHistories[platform].rows(payload) : [];
+  if (!Object.hasOwn(boardHistories, platform)) return [];
+  // Each board's rows() takes the payload its own reader returned.
+  const rows = boardHistories[platform as PlatformName].rows as (payload: unknown) => SourceRow[];
+  return rows(payload);
 }
 
-function resolveIndeed(applications, row) {
-  const normalized = (value) => text(value).toLowerCase().replace(/\s+/g, " ");
+function resolveIndeed(applications: ApplicationRecord[], row: SourceRow): ApplicationRecord[] {
+  const normalized = (value: unknown) => text(value).toLowerCase().replace(/\s+/g, " ");
   const matches = applications.filter(
     (app) =>
       app.platform === "Indeed" &&
@@ -73,7 +118,7 @@ function resolveIndeed(applications, row) {
   );
 }
 
-function statusChange(existing, row) {
+function statusChange(existing: ApplicationRecord, row: SyncRow): "same" | "update" | "manual status retained" {
   if (existing.status === row.status) return "same";
   if (existing.statusManual) return "manual status retained";
   if (row.status === "CLICKED_APPLY" && existing.status !== "SAVED") return "same";
@@ -86,13 +131,18 @@ function statusChange(existing, row) {
     return "same";
   if (row.platform === "Kalibrr" && terminal.has(existing.status)) return "same";
   if (existing.platformObservedAt && row.observedAt && row.observedAt <= existing.platformObservedAt) return "same";
-  if (row.explicitReset && row.observedAt && existing.history.at(-1)?.changedAt > row.observedAt) return "same";
+  if (row.explicitReset && row.observedAt && (existing.history.at(-1)?.changedAt ?? "") > row.observedAt) return "same";
   return "update";
 }
 
-function historyFor(row, existing, now, trigger) {
+function historyFor(
+  row: SyncRow,
+  existing: ApplicationRecord | undefined,
+  now: string,
+  trigger: Trigger,
+): StatusChange[] {
   const history = existing?.history.slice() ?? [];
-  let previous = existing?.status ?? null;
+  let previous: ApplicationStatus | null = existing?.status ?? null;
   const events = row.timeline?.length
     ? row.timeline.filter(({ changedAt }) => !existing?.platformObservedAt || changedAt > existing.platformObservedAt)
     : [];
@@ -112,10 +162,11 @@ function historyFor(row, existing, now, trigger) {
   return history;
 }
 
-function enrich(existing, row, now) {
+function enrich(existing: ApplicationRecord, row: SyncRow, now: string): ApplicationRecord {
   const result = { ...existing };
-  for (const field of ["jobUrl", "location", "companyLocation", "employmentType", "salary"]) {
-    if (!result[field] && row[field]) result[field] = row[field];
+  for (const field of ["jobUrl", "location", "companyLocation", "employmentType", "salary"] as const) {
+    const value = row[field];
+    if (!result[field] && value) result[field] = value;
   }
   const id = postingId(row.platform, row.jobUrl);
   if (row.externalId && (!result.externalId || result.externalId === id || result.externalId === "job-" + id)) {
@@ -141,8 +192,14 @@ function enrich(existing, row, now) {
   return JSON.stringify(result) === JSON.stringify(existing) ? existing : { ...result, updatedAt: now };
 }
 
-export function applyPlatformRows(data, platform, raw, trigger = "sync", now = new Date().toISOString()) {
-  const summary = { created: 0, updated: 0, unchanged: 0, conflicts: [], skipped: 0 };
+export function applyPlatformRows(
+  data: VaultData,
+  platform: string,
+  raw: unknown,
+  trigger: Trigger = "sync",
+  now = new Date().toISOString(),
+): SyncSummary {
+  const summary: SyncSummary = { created: 0, updated: 0, unchanged: 0, conflicts: [], skipped: 0 };
   for (const input of sourceRows(platform, raw, trigger).slice(0, 1000)) {
     const candidates = platform === "Indeed" && trigger !== "capture" ? resolveIndeed(data.applications, input) : [];
     if (candidates.length > 1) {
@@ -150,7 +207,7 @@ export function applyPlatformRows(data, platform, raw, trigger = "sync", now = n
       continue;
     }
     const matched = candidates[0];
-    const row =
+    const row: SyncRow | null =
       cleanCandidate(
         platform,
         {
@@ -160,7 +217,7 @@ export function applyPlatformRows(data, platform, raw, trigger = "sync", now = n
           jobUrl: input.jobUrl || matched?.jobUrl,
         },
         now,
-      ) ?? (matched && !input.jobUrl ? { ...matched, ...input, platform, jobUrl: matched.jobUrl } : null);
+      ) ?? (matched && !input.jobUrl ? ({ ...matched, ...input, platform, jobUrl: matched.jobUrl } as SyncRow) : null);
     if (!row) {
       summary.skipped++;
       continue;
