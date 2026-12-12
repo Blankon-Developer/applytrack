@@ -4,6 +4,8 @@ import {
   createBackup, decryptVault, encryptVault, newDataKey, normalizeCode, openBackup,
   protect, recoveryCode, requirePassphrase, requireVaultPassword, unprotect,
 } from "../src/vault/crypto.mjs";
+import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.mjs";
+import { argon2id } from "hash-wasm";
 
 const PURPOSE = "applytrack-password-v1";
 const secret = "correct horse battery";
@@ -77,4 +79,48 @@ test("password and passphrase length limits", () => {
   assert.equal(requirePassphrase("123456789012"), "123456789012");
   assert.throws(() => requirePassphrase("12345678901"));
   assert.throws(() => requirePassphrase(42));
+});
+
+test("hash-wasm matches the Argon2id reference test vector", async () => {
+  // phc-winner-argon2 src/test.c: argon2id v=19, t=2, m=65536, p=1, "password", "somesalt".
+  const hash = await argon2id({
+    password: "password", salt: "somesalt", iterations: 2, memorySize: 65536, parallelism: 1,
+    hashLength: 32, outputType: "hex",
+  });
+  assert.equal(hash, "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7");
+});
+
+async function sealsWith(key, otherKey) {
+  const iv = new Uint8Array(12);
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, value);
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv }, otherKey, sealed).then(() => true, () => false);
+}
+
+test("deriveAesKey is deterministic and depends on secret, salt, and parameters", async () => {
+  const salt = new Uint8Array(16).fill(7);
+  const params = { ...ARGON2ID, m: 8192, t: 1 };
+  const key = await deriveAesKey(secret, salt, params);
+  assert.equal(key.extractable, false);
+  assert.equal(await sealsWith(key, await deriveAesKey(secret, salt, params)), true);
+  assert.equal(await sealsWith(key, await deriveAesKey("other secret", salt, params)), false);
+  assert.equal(await sealsWith(key, await deriveAesKey(secret, new Uint8Array(16), params)), false);
+  assert.equal(await sealsWith(key, await deriveAesKey(secret, salt, { ...params, t: 2 })), false);
+});
+
+test("deriveAesKey treats composed and decomposed Unicode passwords alike", async () => {
+  const salt = new Uint8Array(16);
+  const params = { ...ARGON2ID, m: 8192, t: 1 };
+  const composed = await deriveAesKey("caf\u00e9 password", salt, params);
+  assert.equal(await sealsWith(composed, await deriveAesKey("cafe\u0301 password", salt, params)), true);
+});
+
+test("checkKdf accepts the defaults and rejects unsafe parameters", () => {
+  assert.equal(checkKdf(ARGON2ID), ARGON2ID);
+  for (const params of [
+    undefined, {}, { ...ARGON2ID, name: "argon2i" }, { ...ARGON2ID, p: 4 },
+    { ...ARGON2ID, m: 4096 }, { ...ARGON2ID, m: 1 << 20 }, { ...ARGON2ID, m: "65536" },
+    { ...ARGON2ID, t: 0 }, { ...ARGON2ID, t: 11 }, { ...ARGON2ID, t: 1.5 },
+  ]) {
+    assert.throws(() => checkKdf(params), { message: "Invalid encrypted data." }, JSON.stringify(params));
+  }
 });
