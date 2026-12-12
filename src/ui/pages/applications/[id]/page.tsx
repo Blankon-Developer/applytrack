@@ -66,13 +66,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
             <div
-              className={`h-full rounded-full transition-all ${
-                app.status === "REJECTED"
-                  ? "bg-rose-400"
-                  : app.status === "ACCEPTED" || app.status === "OFFER"
-                    ? "bg-emerald-500"
-                    : "bg-indigo-500"
-              }`}
+              className={`h-full rounded-full transition-all ${progressColor(app.status as ApplicationStatus)}`}
               style={{ width: `${percent}%` }}
             />
           </div>
@@ -125,35 +119,54 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
       {/* Timeline */}
       <div className="card p-5 sm:p-6">
         <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Status history</h2>
-        <ol className="mt-4 space-y-4">
-          {app.statusHistory.map((h, idx) => (
-            <li key={h.id} className="relative flex gap-3">
-              <div className="flex flex-col items-center">
-                <span
-                  className={`mt-1 h-2.5 w-2.5 rounded-full ${
-                    idx === 0 ? "bg-indigo-500 ring-4 ring-indigo-500/15" : "bg-slate-300 dark:bg-zinc-600"
-                  }`}
-                />
-                {idx < app.statusHistory.length - 1 && (
-                  <span className="mt-1 w-px flex-1 bg-slate-200 dark:bg-white/10" />
-                )}
-              </div>
-              <div className="pb-1">
-                <p className="text-sm font-medium text-[#1C1C1C] dark:text-zinc-100">
-                  {h.oldStatus
-                    ? `${STATUS_LABEL[h.oldStatus as ApplicationStatus]} → ${
-                        STATUS_LABEL[h.newStatus as ApplicationStatus]
-                      }`
-                    : STATUS_LABEL[h.newStatus as ApplicationStatus]}
-                </p>
-                <p className="text-xs text-slate-400 dark:text-zinc-500">{formatDateTime(h.changedAt)}</p>
-                {h.note && <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">{h.note}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <StatusTimeline history={app.statusHistory} />
       </div>
     </div>
+  );
+}
+
+function progressColor(status: ApplicationStatus) {
+  if (status === "REJECTED") return "bg-rose-400";
+  if (status === "ACCEPTED" || status === "OFFER") return "bg-emerald-500";
+  return "bg-indigo-500";
+}
+
+type HistoryEntry = {
+  id: string;
+  oldStatus: string | null;
+  newStatus: string;
+  changedAt: string | Date;
+  note?: string | null;
+};
+
+/** "Applied → Interview", or just the first status. */
+function transitionLabel(h: HistoryEntry) {
+  const to = STATUS_LABEL[h.newStatus as ApplicationStatus];
+  return h.oldStatus ? `${STATUS_LABEL[h.oldStatus as ApplicationStatus]} → ${to}` : to;
+}
+
+/** Status changes, newest first, as a vertical timeline. */
+function StatusTimeline({ history }: { history: HistoryEntry[] }) {
+  return (
+    <ol className="mt-4 space-y-4">
+      {history.map((h, idx) => (
+        <li key={h.id} className="relative flex gap-3">
+          <div className="flex flex-col items-center">
+            <span
+              className={`mt-1 h-2.5 w-2.5 rounded-full ${
+                idx === 0 ? "bg-indigo-500 ring-4 ring-indigo-500/15" : "bg-slate-300 dark:bg-zinc-600"
+              }`}
+            />
+            {idx < history.length - 1 && <span className="mt-1 w-px flex-1 bg-slate-200 dark:bg-white/10" />}
+          </div>
+          <div className="pb-1">
+            <p className="text-sm font-medium text-[#1C1C1C] dark:text-zinc-100">{transitionLabel(h)}</p>
+            <p className="text-xs text-slate-400 dark:text-zinc-500">{formatDateTime(h.changedAt)}</p>
+            {h.note && <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">{h.note}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
