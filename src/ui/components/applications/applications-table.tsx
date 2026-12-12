@@ -1,9 +1,7 @@
-import Link from "@/ui/navigation";
 import { useRouter, useSearchParams } from "@/ui/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
-import { STATUS_LABEL, STATUS_STYLE, type ApplicationStatus } from "@/applications/status";
-import { JobFlagBadges } from "@/ui/components/ui/job-flag-badge";
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from "lucide-react";
+import { STATUS_LABEL, type ApplicationStatus } from "@/applications/status";
 import { ApplicationDrawer } from "@/ui/components/applications/application-drawer";
 import { useToast } from "@/ui/components/ui/toaster";
 import { SortHeader, type SortableColumn } from "@/ui/components/applications/table/sort-header";
@@ -14,27 +12,12 @@ import {
 } from "@/ui/components/applications/table/optional-columns";
 import { BulkActionsBar } from "@/ui/components/applications/table/bulk-actions-bar";
 import { useRowSelection } from "@/ui/components/applications/table/use-row-selection";
-import { StageProgressBar } from "@/ui/components/applications/table/stage-progress-bar";
-import { cn, formatAppliedDate } from "@/ui/utils";
+import { ApplicationRow } from "@/ui/components/applications/table/application-row";
+import type { ApplicationTableRow } from "@/ui/components/applications/table/types";
+import { cn } from "@/ui/utils";
 import { bulkApplications, changeApplicationStatus, type ApplicationSortField, type SortDirection } from "@/ui/data";
 
-export type ApplicationTableRow = {
-  id: string;
-  jobTitle: string;
-  companyName: string;
-  platform: string;
-  location: string | null;
-  companyLocation?: string;
-  employmentType?: string;
-  salary?: string;
-  jobUrl: string | null;
-  appliedAt: string;
-  appliedAtUnknown?: boolean;
-  status: ApplicationStatus;
-  source: "MANUAL" | "EXTENSION" | "IMPORT";
-  jobClosed: boolean;
-  jobFlag: string | null;
-};
+export type { ApplicationTableRow };
 
 const SORTABLE_COLUMNS: SortableColumn[] = [
   { key: "jobTitle", label: "Position" },
@@ -268,126 +251,19 @@ export function ApplicationsTable({
             </thead>
 
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-              {rows.map((app) => {
-                const isSelected = selectedIds.has(app.id);
-                return (
-                  <tr
-                    key={app.id}
-                    onClick={() => setDrawerId(app.id)}
-                    className={cn(
-                      "cursor-pointer transition hover:bg-slate-50/90 dark:hover:bg-white/[0.03]",
-                      isSelected && "bg-violet-50/50 dark:bg-violet-500/10",
-                    )}
-                  >
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleOne(app.id)}
-                        aria-label={`Select ${app.jobTitle}`}
-                        className="h-3.5 w-3.5 rounded border-slate-300 accent-indigo-600 dark:border-white/20"
-                      />
-                    </td>
-
-                    <td className={cn("max-w-[280px] px-4 py-3", sortBy === "jobTitle" && "bg-[var(--table-sort-bg)]")}>
-                      <p className="truncate font-semibold text-[#1C1C1C] dark:text-zinc-100">{app.jobTitle}</p>
-                      <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
-                        {app.companyName}
-                        {app.source === "EXTENSION" && (
-                          <span className="ml-1.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                            AUTO
-                          </span>
-                        )}
-                      </p>
-                    </td>
-
-                    <td
-                      className={cn(
-                        "px-4 py-3 text-xs font-medium text-slate-600 dark:text-zinc-300",
-                        sortBy === "platform" && "bg-[var(--table-sort-bg)]",
-                      )}
-                    >
-                      <span className="inline-flex rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-white/10 dark:text-zinc-200">
-                        {app.platform}
-                      </span>
-                    </td>
-
-                    <td
-                      className={cn(
-                        "px-4 py-3 text-xs text-slate-500 tabular-nums dark:text-zinc-400",
-                        sortBy === "appliedAt" && "bg-[var(--table-sort-bg)]",
-                      )}
-                    >
-                      {formatAppliedDate(app)}
-                    </td>
-
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">
-                      {app.location || (app.companyLocation ? `Company: ${app.companyLocation}` : "—")}
-                    </td>
-
-                    {shownColumns.map((column) => (
-                      <td key={column.key} className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">
-                        {column.value(app)}
-                      </td>
-                    ))}
-
-                    <td className="hidden px-4 py-3 lg:table-cell">
-                      <StageProgressBar status={app.status} />
-                    </td>
-
-                    <td
-                      className={cn("px-4 py-3", sortBy === "status" && "bg-[var(--table-sort-bg)]")}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <select
-                          aria-label={`Status for ${app.jobTitle}`}
-                          value={app.status}
-                          disabled={rowBusyId === app.id}
-                          onChange={(e) => void inlineStatusChange(app.id, e.target.value as ApplicationStatus)}
-                          className={cn(
-                            "cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset outline-none transition",
-                            STATUS_STYLE[app.status],
-                          )}
-                        >
-                          {Object.entries(STATUS_LABEL).map(([val, label]) => (
-                            <option
-                              key={val}
-                              value={val}
-                              className="bg-white text-slate-900 dark:bg-[#1C1E24] dark:text-zinc-100"
-                            >
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                        <JobFlagBadges jobClosed={app.jobClosed} jobFlag={app.jobFlag} />
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="inline-flex items-center gap-1">
-                        <Link
-                          href={`/applications/${app.id}`}
-                          className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
-                        >
-                          Detail
-                        </Link>
-                        {app.jobUrl && (
-                          <a
-                            href={app.jobUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Open job posting for ${app.jobTitle}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 dark:text-zinc-500 dark:hover:bg-white/10 dark:hover:text-indigo-400"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {rows.map((app) => (
+                <ApplicationRow
+                  key={app.id}
+                  app={app}
+                  sortBy={sortBy}
+                  extraColumns={shownColumns}
+                  selected={selectedIds.has(app.id)}
+                  busy={rowBusyId === app.id}
+                  onOpen={() => setDrawerId(app.id)}
+                  onToggle={() => toggleOne(app.id)}
+                  onStatusChange={(status) => void inlineStatusChange(app.id, status)}
+                />
+              ))}
             </tbody>
           </table>
         </div>

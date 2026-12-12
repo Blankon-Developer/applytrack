@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
-import type { ApplicationTableRow } from "@/ui/components/applications/applications-table";
+import type { ApplicationTableRow } from "@/ui/components/applications/table/types";
 
 /** Extra columns the user can switch on while the table is in full screen. */
 export const OPTIONAL_COLUMNS = [
