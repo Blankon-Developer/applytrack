@@ -8,6 +8,11 @@ import { bulkApplications, changeApplicationStatus } from "@/ui/data";
 
 const plural = (count: number) => (count === 1 ? "" : "s");
 
+type Match = (row: ApplicationTableRow) => boolean;
+const withStatus = (match: Match, status: ApplicationStatus) => (rows: ApplicationTableRow[]) =>
+  rows.map((row) => (match(row) ? { ...row, status } : row));
+const without = (match: Match) => (rows: ApplicationTableRow[]) => rows.filter((row) => !match(row));
+
 /**
  * The rows on the current page plus every action that changes them.
  * Changes are applied to the local rows straight away and then the page data
@@ -26,76 +31,67 @@ export function useApplicationRows(initialItems: ApplicationTableRow[]) {
     setRows(initialItems);
   }, [initialItems]);
 
-  function setStatus(match: (row: ApplicationTableRow) => boolean, status: ApplicationStatus) {
-    setRows((cur) => cur.map((row) => (match(row) ? { ...row, status } : row)));
-  }
-
-  function removeRows(match: (row: ApplicationTableRow) => boolean) {
-    setRows((cur) => cur.filter((row) => !match(row)));
-  }
-
   /** Optimistic status change from the row's own select; rolled back if saving fails. */
   async function changeStatus(id: string, nextStatus: ApplicationStatus) {
     const prevRow = rows.find((r) => r.id === id);
     if (!prevRow || prevRow.status === nextStatus) return;
 
     setRowBusyId(id);
-    setStatus((row) => row.id === id, nextStatus);
+    setRows(withStatus((row) => row.id === id, nextStatus));
     try {
       await changeApplicationStatus(id, nextStatus);
       toast(`Status updated to ${STATUS_LABEL[nextStatus]}`);
       router.refresh();
     } catch {
-      setStatus((row) => row.id === id, prevRow.status);
+      setRows(withStatus((row) => row.id === id, prevRow.status));
       toast("Failed to update status", "error");
     } finally {
       setRowBusyId(null);
     }
   }
 
-  async function bulkStatus(status: ApplicationStatus) {
+  /** Runs a bulk action on the selection; the action applies it locally and returns the toast text. */
+  async function runBulk(action: (ids: string[]) => Promise<string>, failure: string) {
     if (!selectedIds.size) return;
     setBulkBusy(true);
     try {
-      const ids = [...selectedIds];
-      const data = await bulkApplications({ action: "status", ids, status });
-      setStatus((row) => selectedIds.has(row.id), status);
+      const message = await action([...selectedIds]);
       selection.clear();
-      toast(`Updated ${data.updated ?? ids.length} application${plural(ids.length)} to ${STATUS_LABEL[status]}`);
+      toast(message);
       router.refresh();
     } catch {
-      toast("Bulk status update failed", "error");
+      toast(failure, "error");
     } finally {
       setBulkBusy(false);
     }
   }
 
-  async function bulkDelete() {
-    if (!selectedIds.size) return;
+  function bulkStatus(status: ApplicationStatus) {
+    return runBulk(async (ids) => {
+      const data = await bulkApplications({ action: "status", ids, status });
+      setRows(withStatus((row) => selectedIds.has(row.id), status));
+      return `Updated ${data.updated ?? ids.length} application${plural(ids.length)} to ${STATUS_LABEL[status]}`;
+    }, "Bulk status update failed");
+  }
+
+  function bulkDelete() {
     const count = selectedIds.size;
-    if (!confirm(`Delete ${count} selected application${plural(count)}?`)) return;
-    setBulkBusy(true);
-    try {
-      await bulkApplications({ action: "delete", ids: [...selectedIds] });
-      removeRows((row) => selectedIds.has(row.id));
-      selection.clear();
-      toast(`Deleted ${count} application${plural(count)}`);
-      router.refresh();
-    } catch {
-      toast("Bulk delete failed", "error");
-    } finally {
-      setBulkBusy(false);
-    }
+    if (!count || !confirm(`Delete ${count} selected application${plural(count)}?`)) return Promise.resolve();
+    return runBulk(async (ids) => {
+      await bulkApplications({ action: "delete", ids });
+      setRows(without((row) => selectedIds.has(row.id)));
+      return `Deleted ${count} application${plural(count)}`;
+    }, "Bulk delete failed");
   }
 
   /** The drawer already saved the change; mirror it locally. */
   function statusChangedElsewhere(id: string, status: ApplicationStatus) {
-    setStatus((row) => row.id === id, status);
+    setRows(withStatus((row) => row.id === id, status));
     router.refresh();
   }
 
   function deletedElsewhere(id: string) {
-    removeRows((row) => row.id === id);
+    setRows(without((row) => row.id === id));
     router.refresh();
   }
 
