@@ -11,51 +11,16 @@ const recommendedJobs = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)
 // After a Glints application is submitted, finds its details in the Glints API, falling back to the page.
 // Returns {} unless auto-capture is on and the details match the submitted job.
 export async function loadGlintsSubmissionDetails(sender, message) {
-  const id = message.jobId;
-  const url = new URL(sender.url);
-  if (
-    platformForUrl(sender.url) !== "Glints" ||
-    !recommendedJobs.test(url.pathname) ||
-    typeof id !== "string" ||
-    !uuid.test(id) ||
-    typeof message.applicationId !== "string" ||
-    !uuid.test(message.applicationId) ||
-    typeof message.appliedAt !== "string" ||
-    !Number.isFinite(Date.parse(message.appliedAt))
-  )
-    return {};
+  if (!isSubmissionFromJobFeed(sender, message)) return {};
+  const jobId = message.jobId.toLowerCase();
+  const appliedAt = new Date(message.appliedAt).toISOString();
   try {
-    const current = await activeSession();
-    if (!(await hasAccess("Glints")) || !current) return {};
-    const record = await readVault();
-    if (!record) return {};
-    const { data } = await openData(record);
-    if (data.settings.autoCapture?.Glints !== true) return {};
-    const details = await findGlintsSubmittedApplication(
-      id.toLowerCase(),
-      message.applicationId.toLowerCase(),
-      new Date(message.appliedAt).toISOString(),
-    );
-    if (
-      postingId("Glints", details?.jobUrl) === id.toLowerCase() &&
-      details?.platform === "Glints" &&
-      details.jobTitle &&
-      details.companyName
-    )
-      return { details, sessionId: current.id };
-    const target = { tabId: sender.tab.id, ...(sender.documentId ? { documentIds: [sender.documentId] } : {}) };
-    const [entry] = await chrome.scripting.executeScript({
-      target,
-      func: readGlintsCaptureDetails,
-      args: [id.toLowerCase(), "", "", new Date(message.appliedAt).toISOString(), true],
-    });
-    const fallback = entry?.result;
-    return postingId("Glints", fallback?.jobUrl) === id.toLowerCase() &&
-      fallback?.platform === "Glints" &&
-      fallback.jobTitle &&
-      fallback.companyName
-      ? { details: fallback, sessionId: current.id }
-      : {};
+    const current = await glintsAutoCaptureSession();
+    if (!current) return {};
+    const details = await findGlintsSubmittedApplication(jobId, message.applicationId.toLowerCase(), appliedAt);
+    if (describesJob(details, jobId)) return { details, sessionId: current.id };
+    const fallback = await readDetailsFromPage(sender, jobId, appliedAt);
+    return describesJob(fallback, jobId) ? { details: fallback, sessionId: current.id } : {};
   } catch {
     return {};
   }
@@ -73,16 +38,50 @@ export async function loadGlintsModalDetails(sender, message) {
     Math.abs(Date.now() - Date.parse(message.observedAt)) > 30_000
   )
     return {};
-  const current = await activeSession();
-  if (!current || !(await hasAccess("Glints"))) return {};
-  const record = await readVault();
-  if (!record) return {};
-  const { data } = await openData(record);
-  if (data.settings.autoCapture?.Glints !== true) return {};
+  const current = await glintsAutoCaptureSession();
+  if (!current) return {};
   const details = await findRecentGlintsApplication(message.jobTitle, message.companyName, message.observedAt).catch(
     () => undefined,
   );
   return { details, sessionId: current.id };
+}
+
+// The submission message must come from the Glints job feed and carry well-formed ids and a date.
+function isSubmissionFromJobFeed(sender, message) {
+  const isUuid = (value) => typeof value === "string" && uuid.test(value);
+  return (
+    platformForUrl(sender.url) === "Glints" &&
+    recommendedJobs.test(new URL(sender.url).pathname) &&
+    isUuid(message.jobId) &&
+    isUuid(message.applicationId) &&
+    typeof message.appliedAt === "string" &&
+    Number.isFinite(Date.parse(message.appliedAt))
+  );
+}
+
+// The unlocked session, when the user grants Glints access and turned on auto-capture for it.
+async function glintsAutoCaptureSession() {
+  const current = await activeSession();
+  if (!current || !(await hasAccess("Glints"))) return undefined;
+  const record = await readVault();
+  if (!record) return undefined;
+  const { data } = await openData(record);
+  return data.settings.autoCapture?.Glints === true ? current : undefined;
+}
+
+const describesJob = (details, jobId) =>
+  postingId("Glints", details?.jobUrl) === jobId &&
+  details?.platform === "Glints" &&
+  Boolean(details.jobTitle && details.companyName);
+
+async function readDetailsFromPage(sender, jobId, appliedAt) {
+  const target = { tabId: sender.tab.id, ...(sender.documentId ? { documentIds: [sender.documentId] } : {}) };
+  const [entry] = await chrome.scripting.executeScript({
+    target,
+    func: readGlintsCaptureDetails,
+    args: [jobId, "", "", appliedAt, true],
+  });
+  return entry?.result;
 }
 
 // Injected into a Glints tab, so it must not use anything outside its own body.
