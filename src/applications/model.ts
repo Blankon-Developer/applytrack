@@ -135,9 +135,39 @@ export function findDuplicate(apps: ApplicationRecord[], entry: Identity): Appli
   );
 }
 
-export function importExcelApplications(data: VaultData, rows: unknown, now = new Date().toISOString()) {
-  if (!Array.isArray(rows) || rows.length > 20000) throw new Error("Choose a workbook with up to 20,000 applications.");
+/**
+ * The application fields read from one spreadsheet row. Only these columns are taken; a row
+ * without a date gets today's date marked as unknown.
+ */
+function excelRowInput(row: Input, now: string): Input {
+  return {
+    jobTitle: row.jobTitle,
+    companyName: row.companyName,
+    platform: row.platform,
+    location: row.location,
+    companyLocation: row.companyLocation,
+    jobUrl: row.jobUrl,
+    employmentType: row.employmentType,
+    salary: row.salary,
+    notes: row.notes,
+    status: row.status ?? "APPLIED",
+    appliedAt: row.appliedAt || now,
+    appliedAtUnknown: !row.appliedAt,
+    appliedAtApproximate: row.appliedAt ? row.appliedAtApproximate === true : undefined,
+    archived: row.archived,
+    jobClosed: row.jobClosed,
+    jobFlag: row.jobFlag,
+    source: "IMPORT",
+    createdAt: now,
+    lastStatusChangeAt: now,
+  };
+}
 
+/**
+ * Remembers which jobs a spreadsheet import has already seen: by id, canonical URL or posting
+ * id, and, for rows without a URL, by title, company, platform and date.
+ */
+function importedJobs(existing: ApplicationRecord[]) {
   const identityKeys = (entry: Identity) => {
     const url = canonicalUrl(entry.jobUrl);
     const posting = postingId(entry.platform, entry.jobUrl);
@@ -154,8 +184,23 @@ export function importExcelApplications(data: VaultData, rows: unknown, now = ne
       entry.platform.toLowerCase(),
       entry.appliedAtUnknown ? "" : entry.appliedAt,
     ]);
-  const known = new Set(data.applications.flatMap(identityKeys));
-  const withoutUrl = new Set(data.applications.filter((entry) => !entry.jobUrl).map(withoutUrlKey));
+  const known = new Set(existing.flatMap(identityKeys));
+  const withoutUrl = new Set(existing.filter((entry) => !entry.jobUrl).map(withoutUrlKey));
+
+  /** Records the entry and reports whether it was new. Rows with their own id skip the no-URL check. */
+  return function add(entry: ApplicationDetails & { id: string }, hasOwnId: boolean): boolean {
+    const keys = identityKeys(entry);
+    const fingerprint = !entry.jobUrl && withoutUrlKey(entry);
+    if (keys.some((key) => known.has(key)) || (!hasOwnId && fingerprint && withoutUrl.has(fingerprint))) return false;
+    for (const key of keys) known.add(key);
+    if (fingerprint) withoutUrl.add(fingerprint);
+    return true;
+  };
+}
+
+export function importExcelApplications(data: VaultData, rows: unknown, now = new Date().toISOString()) {
+  if (!Array.isArray(rows) || rows.length > 20000) throw new Error("Choose a workbook with up to 20,000 applications.");
+  const addIfNew = importedJobs(data.applications);
   const applications: ApplicationRecord[] = [];
 
   for (const [index, value] of rows.entries()) {
@@ -163,49 +208,18 @@ export function importExcelApplications(data: VaultData, rows: unknown, now = ne
     try {
       if (!row || typeof row !== "object") throw new Error("Invalid application.");
       const id = field(row.id, 100);
-      const entry = {
-        ...application({
-          jobTitle: row.jobTitle,
-          companyName: row.companyName,
-          platform: row.platform,
-          location: row.location,
-          companyLocation: row.companyLocation,
-          jobUrl: row.jobUrl,
-          employmentType: row.employmentType,
-          salary: row.salary,
-          notes: row.notes,
-          status: row.status ?? "APPLIED",
-          appliedAt: row.appliedAt || now,
-          appliedAtUnknown: !row.appliedAt,
-          appliedAtApproximate: row.appliedAt ? row.appliedAtApproximate === true : undefined,
-          archived: row.archived,
-          jobClosed: row.jobClosed,
-          jobFlag: row.jobFlag,
-          source: "IMPORT",
-          createdAt: now,
-          lastStatusChangeAt: now,
-        }),
-        id: id || crypto.randomUUID(),
+      const entry = { ...application(excelRowInput(row, now)), id: id || crypto.randomUUID() };
+      if (!addIfNew(entry, Boolean(id))) continue;
+      const imported: StatusChange = {
+        id: crypto.randomUUID(),
+        oldStatus: null,
+        newStatus: entry.status,
+        changedAt: now,
+        note: "Imported from Excel",
       };
-      const keys = identityKeys(entry);
-      const fingerprint = !entry.jobUrl && withoutUrlKey(entry);
-      if (keys.some((key) => known.has(key)) || (!id && fingerprint && withoutUrl.has(fingerprint))) continue;
-      for (const key of keys) known.add(key);
-      if (fingerprint) withoutUrl.add(fingerprint);
-      applications.push({
-        ...entry,
-        updatedAt: now,
-        history: [
-          {
-            id: crypto.randomUUID(),
-            oldStatus: null,
-            newStatus: entry.status,
-            changedAt: now,
-            note: "Imported from Excel",
-          },
-        ],
-      });
+      applications.push({ ...entry, updatedAt: now, history: [imported] });
     } catch (error) {
+      // Report the spreadsheet's own row number (row 1 is the header).
       const number = Number.isInteger(row?.rowNumber) ? row!.rowNumber : index + 2;
       throw new Error("Row " + number + ": " + (error as Error).message);
     }
@@ -306,6 +320,30 @@ function unique(items: { id: string }[]): void {
     throw new Error("The file contains repeated identifiers.");
 }
 
+/** Settings from a dataset; anything missing or out of range falls back to the default. */
+function validateSettings(settings: Input | undefined): VaultData["settings"] {
+  const lockMinutes = settings?.lockMinutes as number | null;
+  const autoRejectDays = settings?.autoRejectDays;
+  return {
+    lockMinutes: lockDurations.includes(lockMinutes) ? lockMinutes : 15,
+    notifications: settings?.notifications === true,
+    autoRejectDays:
+      typeof autoRejectDays === "number" &&
+      Number.isInteger(autoRejectDays) &&
+      autoRejectDays >= 1 &&
+      autoRejectDays <= 365
+        ? autoRejectDays
+        : null,
+    autoStatusTarget: oneOf(settings?.autoStatusTarget, AUTO_STATUS_TARGETS, "NO_INFO"),
+    lastBackupAt: typeof settings?.lastBackupAt === "string" ? timestamp(settings.lastBackupAt) : undefined,
+    autoCapture: Object.fromEntries(
+      Object.entries(settings?.autoCapture ?? {}).filter(
+        ([platform, enabled]) => Object.hasOwn(boards, platform) && enabled === true,
+      ),
+    ),
+  };
+}
+
 // Checks a whole dataset (an imported backup, or the vault itself) and returns a clean copy.
 // legacy reads the dataset format of earlier releases.
 export function validateData(input: unknown, legacy = false): VaultData {
@@ -353,32 +391,12 @@ export function validateData(input: unknown, legacy = false): VaultData {
   });
   unique(applications);
   unique(reminders);
-  const settings = value.settings;
-  const lockMinutes = settings?.lockMinutes as number | null;
-  const autoRejectDays = settings?.autoRejectDays;
   return {
     version: 1,
     applications,
     reminders,
     latestReport: value.latestReport ? validateReport(value.latestReport) : undefined,
-    settings: {
-      lockMinutes: lockDurations.includes(lockMinutes) ? lockMinutes : 15,
-      notifications: settings?.notifications === true,
-      autoRejectDays:
-        typeof autoRejectDays === "number" &&
-        Number.isInteger(autoRejectDays) &&
-        autoRejectDays >= 1 &&
-        autoRejectDays <= 365
-          ? autoRejectDays
-          : null,
-      autoStatusTarget: oneOf(settings?.autoStatusTarget, AUTO_STATUS_TARGETS, "NO_INFO"),
-      lastBackupAt: typeof settings?.lastBackupAt === "string" ? timestamp(settings.lastBackupAt) : undefined,
-      autoCapture: Object.fromEntries(
-        Object.entries(settings?.autoCapture ?? {}).filter(
-          ([platform, enabled]) => Object.hasOwn(boards, platform) && enabled === true,
-        ),
-      ),
-    },
+    settings: validateSettings(value.settings),
   };
 }
 
