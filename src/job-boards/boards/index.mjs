@@ -5,8 +5,9 @@
 //   contentScripts  scripts registered while access is granted
 // Reading application history lives in ../history/, since only the service worker needs it.
 import { glints } from "./glints.mjs";
+import { indeed } from "./indeed.mjs";
 import { jobStreet } from "./jobstreet.mjs";
 import { kalibrr } from "./kalibrr.mjs";
 import { linkedIn } from "./linkedin.mjs";
 
-export const jobBoards = { Glints: glints, JobStreet: jobStreet, LinkedIn: linkedIn, Kalibrr: kalibrr };
+export const jobBoards = { Glints: glints, JobStreet: jobStreet, LinkedIn: linkedIn, Indeed: indeed, Kalibrr: kalibrr };

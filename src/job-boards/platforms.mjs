@@ -1,13 +1,7 @@
 ﻿import { jobBoards } from "./boards/index.mjs";
-import { contentScript as script } from "./boards/content-script.mjs";
 
-export const boards = {
-  Glints: jobBoards.Glints.origins,
-  JobStreet: jobBoards.JobStreet.origins,
-  LinkedIn: jobBoards.LinkedIn.origins,
-  Indeed: ["https://*.indeed.com/*"],
-  Kalibrr: jobBoards.Kalibrr.origins,
-};
+// Host permissions of each job board, by name.
+export const boards = Object.fromEntries(Object.entries(jobBoards).map(([name, board]) => [name, board.origins]));
 
 // Whether the user granted ApplyTrack access to every site of this job board.
 export async function hasAccess(platform) {
@@ -37,15 +31,7 @@ export function platformForUrl(value) {
 export function postingId(platform, value) {
   if (!value || platformForUrl(value) !== platform) return "";
   const url = new URL(value);
-  if (Object.hasOwn(jobBoards, platform)) return jobBoards[platform].postingId(url);
-  switch (platform) {
-    case "Indeed": {
-      const key = url.searchParams.get("jk") ?? url.searchParams.get("vjk") ?? "";
-      return /^[a-f0-9]{16}$/i.test(key) ? key.toLowerCase() : "";
-    }
-    default:
-      return "";
-  }
+  return jobBoards[platform].postingId(url);
 }
 
 export function linkedInStage(value) {
@@ -55,45 +41,13 @@ export function linkedInStage(value) {
   return /^\/jobs-tracker\/?$/.test(url.pathname) && ["clicked_apply", "applied"].includes(stage) ? stage : undefined;
 }
 
-export const indeedMyJobs = /^https:\/\/myjobs\.indeed\.com\/(?:applied|interviews|archived)\/?(?:[?#]|$)/;
-
-const matchingIndeed = ["https://myjobs.indeed.com/*"];
-const scripts = {
-  Glints: jobBoards.Glints.contentScripts,
-  JobStreet: jobBoards.JobStreet.contentScripts,
-  LinkedIn: jobBoards.LinkedIn.contentScripts,
-  Indeed: [
-    script(
-      "indeed-details",
-      ["https://id.indeed.com/*", "https://www.indeed.com/*"],
-      ["adapters/indeed-details.js"],
-      "MAIN",
-    ),
-    script(
-      "indeed-details-bridge",
-      ["https://id.indeed.com/*", "https://www.indeed.com/*"],
-      ["adapters/indeed-details-bridge.js"],
-    ),
-    script(
-      "indeed",
-      ["https://smartapply.indeed.com/*"],
-      ["adapters/indeed-snapshot.js", "adapters/indeed-apply.js"],
-      "ISOLATED",
-      "document_idle",
-    ),
-    script("indeed-myjobs", matchingIndeed, ["adapters/indeed-myjobs.js"]),
-    script("indeed-myjobs-page", matchingIndeed, ["adapters/indeed-myjobs-page.js"], "MAIN"),
-  ],
-  Kalibrr: jobBoards.Kalibrr.contentScripts,
-};
-
 let registration = Promise.resolve();
 
 export function reconcileScripts() {
   const next = registration.then(async () => {
     const current = new Set((await chrome.scripting.getRegisteredContentScripts()).map(({ id }) => id));
-    for (const [platform, spec] of Object.entries(scripts)) {
-      if (await chrome.permissions.contains({ origins: boards[platform] })) {
+    for (const { origins, contentScripts: spec } of Object.values(jobBoards)) {
+      if (await chrome.permissions.contains({ origins })) {
         const newScripts = spec.filter(({ id }) => !current.has(id));
         if (newScripts.length) await chrome.scripting.registerContentScripts(newScripts);
       } else {

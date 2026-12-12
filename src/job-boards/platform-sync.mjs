@@ -5,10 +5,10 @@ import { kalibrrRows } from "./history/kalibrr.mjs";
 import { linkedInRows } from "./history/linkedin.mjs";
 import { jobStreetRows } from "./history/jobstreet.mjs";
 import { glintsRows } from "./history/glints.mjs";
+import { indeedRows } from "./history/indeed.mjs";
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);
 const terminal = new Set(["OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
-const indeedStatuses = new Set(["APPLIED", "INTERVIEW", "OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
 
 function cleanCandidate(platform, row, now) {
   const jobUrl = text(row?.jobUrl, 2000);
@@ -58,29 +58,7 @@ export function sourceRows(platform, payload, trigger) {
   if (platform === "JobStreet") return jobStreetRows(payload);
   if (platform === "LinkedIn") return linkedInRows(payload);
   if (platform === "Kalibrr") return kalibrrRows(payload);
-  if (platform === "Indeed")
-    return payload.jobs.flatMap((job) => {
-      if (!indeedStatuses.has(job?.status)) return [];
-      const id = /^[a-f0-9]{16}$/i.test(job.jobKey ?? "") ? job.jobKey.toLowerCase() : "";
-      if (!id && (!text(job.jobTitle) || !text(job.companyName))) return [];
-      return [
-        {
-          jobTitle: job.jobTitle,
-          companyName: job.companyName,
-          location: job.location,
-          appliedAt: job.appliedAt,
-          employmentType: job.employmentType,
-          salary: job.salary,
-          jobClosed: typeof job.jobClosed === "boolean" ? job.jobClosed : undefined,
-          status: job.status,
-          explicitReset: job.explicitReset === true,
-          observedAt: date(job.confirmedAt),
-          externalId: id,
-          jobUrl: id ? "https://www.indeed.com/viewjob?jk=" + id : "",
-          doNotCreate: job.importMissing !== true || !id,
-        },
-      ];
-    });
+  if (platform === "Indeed") return indeedRows(payload);
   return [];
 }
 

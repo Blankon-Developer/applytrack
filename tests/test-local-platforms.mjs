@@ -4,7 +4,7 @@ import { applyPlatformRows } from "../src/job-boards/platform-sync.mjs";
 import { emptyData, saveApplication, validateData } from "../src/applications/model.mjs";
 import { platformForUrl } from "../src/job-boards/platforms.mjs";
 import { fetchBoardRows } from "../src/job-boards/board-readers.mjs";
-import { loadIndeedPostingDetails } from "../src/job-boards/indeed-posting.mjs";
+import { loadIndeedPostingDetails } from "../src/job-boards/history/indeed-posting.mjs";
 import { readKalibrrApplications } from "../src/job-boards/history/kalibrr.mjs";
 import { aggregateGlintsPayloads } from "../src/job-boards/parsers/glints-client.ts";
 

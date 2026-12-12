@@ -9,7 +9,7 @@ import ts from "typescript";
 import { readJobPage } from "../src/job-boards/capture.mjs";
 import { readLinkedInTrackerJobs } from "../src/job-boards/history/linkedin.mjs";
 import { readKalibrrApplications, readKalibrrPostingLocation } from "../src/job-boards/history/kalibrr.mjs";
-import { readIndeedFields } from "../src/job-boards/indeed-posting.mjs";
+import { readIndeedFields } from "../src/job-boards/history/indeed-posting.mjs";
 import { readGlintsCaptureDetails } from "../src/background/glints-capture.mjs";
 
 const injected = {
