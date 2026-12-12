@@ -4,12 +4,86 @@ import { Filter, Search, X } from "lucide-react";
 import { PLATFORMS, STATUS_LABEL } from "@/applications/status";
 import { cn } from "@/ui/utils";
 
+const ACTIVE_FILTER =
+  "!border-violet-400 !bg-violet-50/70 !text-violet-700 dark:!border-violet-500/40 dark:!bg-violet-500/15 dark:!text-violet-300";
+
+/** A filter dropdown, highlighted while it narrows the list. */
+function FilterSelect({
+  label,
+  allLabel,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  allLabel: string;
+  value: string;
+  options: [value: string, label: string][];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select
+      aria-label={label}
+      className={cn("input !w-auto !py-1.5 !text-xs font-medium", value && ACTIVE_FILTER)}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{allLabel}</option>
+      {options.map(([optionValue, optionLabel]) => (
+        <option key={optionValue} value={optionValue}>
+          {optionLabel}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function DateRange({
+  from,
+  to,
+  onFrom,
+  onTo,
+}: {
+  from: string;
+  to: string;
+  onFrom: (value: string) => void;
+  onTo: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#16171C]">
+      <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">Applied between:</span>
+      <input
+        type="date"
+        className="input !w-auto !py-1 !text-xs"
+        value={from}
+        onChange={(e) => onFrom(e.target.value)}
+        aria-label="From date"
+      />
+      <span className="text-xs text-slate-400">→</span>
+      <input
+        type="date"
+        className="input !w-auto !py-1 !text-xs"
+        value={to}
+        onChange={(e) => onTo(e.target.value)}
+        aria-label="To date"
+      />
+    </div>
+  );
+}
+
+/** The filters currently in the URL; an empty string means "not filtered". */
+function readFilters(params: URLSearchParams) {
+  const value = (key: string) => params.get(key) ?? "";
+  return { q: value("q"), platform: value("platform"), status: value("status"), from: value("from"), to: value("to") };
+}
+
 export function ApplicationFilters() {
   const router = useRouter();
   const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const active = readFilters(params);
   const [q, setQ] = useState(params.get("q") ?? "");
-  const [showDates, setShowDates] = useState(Boolean(params.get("from") || params.get("to")));
+  const [showDates, setShowDates] = useState(Boolean(active.from || active.to));
 
   useEffect(() => {
     setQ(params.get("q") ?? "");
@@ -29,11 +103,8 @@ export function ApplicationFilters() {
     [params, router],
   );
 
-  const activePlatform = params.get("platform") ?? "";
-  const activeStatus = params.get("status") ?? "";
-  const activeFrom = params.get("from") ?? "";
-  const activeTo = params.get("to") ?? "";
-  const hasFilters = Boolean(params.get("q") || activePlatform || activeStatus || activeFrom || activeTo);
+  const { platform: activePlatform, status: activeStatus, from: activeFrom, to: activeTo } = active;
+  const hasFilters = Object.values(active).some(Boolean);
 
   return (
     <div className="mb-4 space-y-2.5">
@@ -75,41 +146,21 @@ export function ApplicationFilters() {
             <span className="hidden sm:inline">Filter:</span>
           </div>
 
-          <select
-            aria-label="Filter by platform"
-            className={cn(
-              "input !w-auto !py-1.5 !text-xs font-medium",
-              activePlatform &&
-                "!border-violet-400 !bg-violet-50/70 !text-violet-700 dark:!border-violet-500/40 dark:!bg-violet-500/15 dark:!text-violet-300",
-            )}
+          <FilterSelect
+            label="Filter by platform"
+            allLabel="All platforms"
             value={activePlatform}
-            onChange={(e) => update({ platform: e.target.value || null })}
-          >
-            <option value="">All platforms</option>
-            {PLATFORMS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+            options={PLATFORMS.map((p) => [p, p])}
+            onChange={(value) => update({ platform: value || null })}
+          />
 
-          <select
-            aria-label="Filter by status"
-            className={cn(
-              "input !w-auto !py-1.5 !text-xs font-medium",
-              activeStatus &&
-                "!border-violet-400 !bg-violet-50/70 !text-violet-700 dark:!border-violet-500/40 dark:!bg-violet-500/15 dark:!text-violet-300",
-            )}
+          <FilterSelect
+            label="Filter by status"
+            allLabel="All statuses"
             value={activeStatus}
-            onChange={(e) => update({ status: e.target.value || null })}
-          >
-            <option value="">All statuses</option>
-            {Object.entries(STATUS_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+            options={Object.entries(STATUS_LABEL)}
+            onChange={(value) => update({ status: value || null })}
+          />
 
           <button
             type="button"
@@ -149,24 +200,12 @@ export function ApplicationFilters() {
       </div>
 
       {showDates && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#16171C]">
-          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">Applied between:</span>
-          <input
-            type="date"
-            className="input !w-auto !py-1 !text-xs"
-            value={activeFrom}
-            onChange={(e) => update({ from: e.target.value || null })}
-            aria-label="From date"
-          />
-          <span className="text-xs text-slate-400">→</span>
-          <input
-            type="date"
-            className="input !w-auto !py-1 !text-xs"
-            value={activeTo}
-            onChange={(e) => update({ to: e.target.value || null })}
-            aria-label="To date"
-          />
-        </div>
+        <DateRange
+          from={activeFrom}
+          to={activeTo}
+          onFrom={(value) => update({ from: value || null })}
+          onTo={(value) => update({ to: value || null })}
+        />
       )}
     </div>
   );
