@@ -10,7 +10,7 @@ import {
   platformForUrl,
   postingId,
   reconcileScripts,
-} from "../job-boards/platforms.mjs";
+} from "../job-boards/platforms.ts";
 import { activeSession, openData, serialize } from "./vault-session.mjs";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 

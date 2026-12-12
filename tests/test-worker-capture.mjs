@@ -1,7 +1,7 @@
 // Applications recorded from job board pages: manual capture, auto-capture and status updates.
 import test, { beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { boards } from "../src/job-boards/platforms.mjs";
+import { boards } from "../src/job-boards/platforms.ts";
 import { loadWorker, resetWorker, setUpVault } from "./support/worker.mjs";
 
 const worker = await loadWorker();

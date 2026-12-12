@@ -5,7 +5,7 @@
 // JobStreet and Glints open the application form in a new tab. A flow offered for "handoff" can be
 // claimed once by a form tab for the same job, preferably the tab its job page opened.
 import { decryptVault, encryptVault } from "../vault/crypto.ts";
-import { postingId } from "../job-boards/platforms.mjs";
+import { postingId } from "../job-boards/platforms.ts";
 
 export const FLOW_PREFIX = "apply-flow:";
 const MAX_AGE = 2 * 60 * 60_000;

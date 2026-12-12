@@ -1,5 +1,5 @@
 // Reading LinkedIn application history from the signed-in Job Tracker.
-import { linkedInStage } from "../platforms.mjs";
+import { linkedInStage } from "../platforms.ts";
 import { scriptResult } from "./page-script.mjs";
 
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));

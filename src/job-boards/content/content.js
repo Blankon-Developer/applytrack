@@ -1,5 +1,5 @@
 import { readJobPage } from "../capture.mjs";
-import { platformForUrl } from "../platforms.mjs";
+import { platformForUrl } from "../platforms.ts";
 
 /**
  * ApplyTrack — Content Script

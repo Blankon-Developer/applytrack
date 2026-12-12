@@ -1,5 +1,5 @@
 import { request } from "./data.ts";
-import { boards, platformForUrl } from "../job-boards/platforms.mjs";
+import { boards, platformForUrl } from "../job-boards/platforms.ts";
 
 const $ = (id) => document.getElementById(id);
 const themeKey = "applytrack-theme";

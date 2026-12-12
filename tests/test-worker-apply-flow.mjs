@@ -2,7 +2,7 @@
 // form tab it opens; Glints submissions are confirmed against the Glints API or the page.
 import test, { beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { boards } from "../src/job-boards/platforms.mjs";
+import { boards } from "../src/job-boards/platforms.ts";
 import { loadWorker, PASSWORD, resetWorker, setUpVault } from "./support/worker.mjs";
 
 const worker = await loadWorker();

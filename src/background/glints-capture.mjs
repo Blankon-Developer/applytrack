@@ -2,7 +2,7 @@
 // from the Glints API with the user's session, or from the page itself as a fallback.
 import { readVault } from "../vault/storage.ts";
 import { findGlintsSubmittedApplication, findRecentGlintsApplication } from "../job-boards/history/glints.mjs";
-import { hasAccess, platformForUrl, postingId } from "../job-boards/platforms.mjs";
+import { hasAccess, platformForUrl, postingId } from "../job-boards/platforms.ts";
 import { activeSession, openData } from "./vault-session.mjs";
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;

@@ -7,7 +7,7 @@
   VaultData,
 } from "../applications/types.ts";
 import { progressPercent, type ApplicationStatus, type AutoStatusTarget } from "../applications/status.ts";
-import { boards } from "../job-boards/platforms.mjs";
+import { boards } from "../job-boards/platforms.ts";
 
 export type { ApplicationSortField, SortDirection } from "../applications/types.ts";
 

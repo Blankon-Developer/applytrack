@@ -1,7 +1,7 @@
 // How the service worker reads each job board's application history:
 //   read(tab, context)  reads the history from a signed-in tab of the board (or a background tab it opens)
 //   rows(payload)       turns what was read into rows for applyPlatformRows
-import { platformForUrl } from "../platforms.mjs";
+import { platformForUrl } from "../platforms.ts";
 import { glintsRows, readGlintsHistory } from "./glints.mjs";
 import { indeedRows, readIndeedHistory } from "./indeed.mjs";
 import { jobStreetRows, readJobStreetHistory } from "./jobstreet.mjs";

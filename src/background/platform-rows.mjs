@@ -2,7 +2,7 @@
 import { decryptVault } from "../vault/crypto.ts";
 import { applyPlatformRows } from "../job-boards/platform-sync.mjs";
 import { jobStreetSalaryLabel } from "../job-boards/history/jobstreet-posting.mjs";
-import { postingId } from "../job-boards/platforms.mjs";
+import { postingId } from "../job-boards/platforms.ts";
 import { INDEED_DETAILS, saveData } from "./vault-session.mjs";
 
 // Indeed posting details seen in this session, keyed by job key. Stored encrypted with the session key.

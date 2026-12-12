@@ -2,7 +2,7 @@
 // pages and the vault: a message type missing here, or sent from any other page, is ignored.
 // The sender must also be this extension's content script in the tab's top frame (checked by the caller).
 import { indeedMyJobs } from "../job-boards/boards/indeed.ts";
-import { linkedInStage } from "../job-boards/platforms.mjs";
+import { linkedInStage } from "../job-boards/platforms.ts";
 
 const indeedApplyForm = /^https:\/\/smartapply\.indeed\.com\/beta\/indeedapply\//i;
 const indeedJobPage = /^https:\/\/(?:id|www)\.indeed\.com\//;

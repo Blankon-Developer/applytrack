@@ -7,7 +7,7 @@
 //   3. look up details the capture could not read, again outside the queue.
 import { encryptVault } from "../vault/crypto.ts";
 import { readVault } from "../vault/storage.ts";
-import { hasAccess, postingId } from "../job-boards/platforms.mjs";
+import { hasAccess, postingId } from "../job-boards/platforms.ts";
 import { activeSession, INDEED_DETAILS, openData, saveData, serialize } from "./vault-session.mjs";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 import { readFlow, writeFlow } from "./apply-flow.mjs";

@@ -5,7 +5,7 @@ import { readVault } from "../vault/storage.ts";
 import { fetchKalibrrPostingLocation } from "../job-boards/history/kalibrr.mjs";
 import { loadIndeedCaptureDetails } from "../job-boards/history/indeed-posting.mjs";
 import { loadJobStreetPostingDetails } from "../job-boards/history/jobstreet-posting.mjs";
-import { hasAccess, postingId } from "../job-boards/platforms.mjs";
+import { hasAccess, postingId } from "../job-boards/platforms.ts";
 import { activeSession, openData, saveData, serialize } from "./vault-session.mjs";
 import { fillMissingJobDetails } from "./platform-rows.mjs";
 

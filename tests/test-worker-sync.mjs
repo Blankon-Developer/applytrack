@@ -1,7 +1,7 @@
 // Syncing application history from an open job board tab, and retrying a sync that could not read it.
 import test, { beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { boards } from "../src/job-boards/platforms.mjs";
+import { boards } from "../src/job-boards/platforms.ts";
 import { loadWorker, resetWorker, setUpVault } from "./support/worker.mjs";
 
 const worker = await loadWorker();

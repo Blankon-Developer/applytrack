@@ -1,5 +1,5 @@
 ﻿import { findDuplicate, statuses } from "../applications/model.ts";
-import { platformForUrl, postingId } from "./platforms.mjs";
+import { platformForUrl, postingId } from "./platforms.ts";
 import { date, text } from "./row-values.ts";
 import { boardHistories } from "./history/index.mjs";
 

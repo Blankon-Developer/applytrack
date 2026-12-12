@@ -1,4 +1,4 @@
-﻿import { boards, postingId } from "../job-boards/platforms.mjs";
+﻿import { boards, postingId } from "../job-boards/platforms.ts";
 import { AUTO_STATUS_TARGETS, type ApplicationStatus } from "./status.ts";
 import type { ApplicationRecord, ReminderRecord, SavedReport, StatusChange, VaultData } from "./types.ts";
 
