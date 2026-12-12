@@ -1,6 +1,6 @@
 /**
  * Platform-agnostic candidate model shared by every import/sync source
- * (Glints and JobStreet extension sync, plus local diagnostics).
+ * (Glints and JobStreet extension sync).
  *
  * A "candidate" is one submitted application as the *platform* sees it —
  * raw statuses are kept verbatim (e.g. Glints `IN_REVIEW`, JobStreet
@@ -58,7 +58,7 @@ function statusKey(raw?: string | null): string {
  * NEW | IN_REVIEW | ASSESSMENT | INTERVIEWING | OFFERED | HIRED | REJECTED.
  * Keys are normalized (punctuation-free uppercase).
  */
-export const GLINTS_STATUS_MAP: Record<string, ApplicationStatus> = {
+const GLINTS_STATUS_MAP: Record<string, ApplicationStatus> = {
   NEW: "APPLIED",
   INREVIEW: "HR_SCREENING",
   ASSESSMENT: "TECHNICAL_TEST",
@@ -74,7 +74,7 @@ export const GLINTS_STATUS_MAP: Record<string, ApplicationStatus> = {
  * mappings for the rest of SEEK's application lifecycle. Anything unknown
  * stays at APPLIED (the raw status is preserved in the history note).
  */
-export const JOBSTREET_STATUS_MAP: Record<string, ApplicationStatus> = {
+const JOBSTREET_STATUS_MAP: Record<string, ApplicationStatus> = {
   APPLIED: "APPLIED",
   VIEWED: "HR_SCREENING",
   VIEWEDBYHIRER: "HR_SCREENING",
@@ -121,9 +121,4 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
 export function mapPlatformStatus(platform: PlatformName, raw?: string | null): ApplicationStatus {
   const mapped = STATUS_MAPS[platform][statusKey(raw)];
   return mapped ?? "APPLIED";
-}
-
-/** Human label of the platform for UI copy ("Glints"/"JobStreet"). */
-export function platformLabel(p: PlatformName): string {
-  return p;
 }
