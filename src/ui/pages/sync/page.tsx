@@ -3,9 +3,9 @@ import { CheckCircle2, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/ui/components/ui/primitives";
 import { getPlatformSyncOverview } from "@/ui/data";
 import { formatDate } from "@/ui/utils";
+import type { PlatformName } from "@/job-boards/parsers/platform";
 
 type PlatformGuide = {
-  name: string;
   badge: string;
   capabilities: string[];
   summary: string;
@@ -13,9 +13,9 @@ type PlatformGuide = {
   note?: string;
 };
 
-const PLATFORM_GUIDES: PlatformGuide[] = [
-  {
-    name: "Glints",
+// One guide per job board; TypeScript reports a board added to the registry without one.
+const PLATFORM_GUIDES: Record<PlatformName, PlatformGuide> = {
+  Glints: {
     badge: "One-Click Sync + Auto Capture",
     capabilities: ["Full status timeline", "Scam & closed-posting signals", "In-browser fetch"],
     summary:
@@ -26,8 +26,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
       "Click Sync Glints to import and refresh all applications.",
     ],
   },
-  {
-    name: "JobStreet",
+  JobStreet: {
     badge: "One-Click Sync + Auto Capture",
     capabilities: ["Native apply confirmation", "Status timeline sync", "Company-site fallback"],
     summary:
@@ -39,8 +38,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
     ],
     note: "Applied on an external company website? Return to the JobStreet job listing and click Capture this job → Mark as applied.",
   },
-  {
-    name: "LinkedIn",
+  LinkedIn: {
     badge: "Tracker Sync + Easy Apply",
     capabilities: ["Easy Apply confirmation", "Clicked Apply tracking", "Job Tracker import"],
     summary:
@@ -51,8 +49,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
       "Confirming Yes on external application prompts also refreshes Applied jobs.",
     ],
   },
-  {
-    name: "Indeed",
+  Indeed: {
     badge: "Real-Time Status + Smart Apply",
     capabilities: ["Smart Apply auto-capture", "Live My Jobs status mirror", "Explicit reset support"],
     summary: "Captures Indeed Smart Apply submissions and mirrors status updates made in My jobs → Update status.",
@@ -61,8 +58,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
       "To recover missed changes, open myjobs.indeed.com/applied and click Sync Indeed.",
     ],
   },
-  {
-    name: "Kalibrr",
+  Kalibrr: {
     badge: "Extension Sync",
     capabilities: ["Completed applications", "Application status", "Closed jobs"],
     summary: "Imports completed applications from your signed-in Kalibrr session.",
@@ -71,7 +67,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
       "Open the ApplyTrack extension and click Sync Kalibrr.",
     ],
   },
-];
+};
 
 export default async function SyncPage() {
   const stats = await getPlatformSyncOverview();
@@ -89,16 +85,16 @@ export default async function SyncPage() {
 
       {/* Platform Cards Grid */}
       <div className="grid gap-4 md:grid-cols-2">
-        {PLATFORM_GUIDES.map((guide) => {
-          const stat = byPlatform.get(guide.name);
+        {Object.entries(PLATFORM_GUIDES).map(([name, guide]) => {
+          const stat = byPlatform.get(name);
           const count = stat?.count ?? 0;
           return (
-            <section key={guide.name} className="card flex flex-col justify-between p-5">
+            <section key={name} className="card flex flex-col justify-between p-5">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-[#1C1C1C] dark:text-white">{guide.name}</h3>
+                      <h3 className="text-base font-bold text-[#1C1C1C] dark:text-white">{name}</h3>
                       <span className="badge bg-slate-100 text-slate-700 ring-slate-200/80 dark:bg-white/10 dark:text-zinc-300 dark:ring-white/10">
                         {guide.badge}
                       </span>

@@ -9,7 +9,10 @@
 
 import type { ApplicationStatus } from "@/applications/status";
 
-export type PlatformName = "Glints" | "JobStreet" | "LinkedIn" | "Kalibrr";
+import type { jobBoards } from "../boards/index.mjs";
+
+/** A supported job board, as registered in src/job-boards/boards. */
+export type PlatformName = keyof typeof jobBoards;
 
 /** One entry of a platform's status timeline. */
 export type PlatformStatusEvent = {
@@ -106,6 +109,8 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
   Glints: GLINTS_STATUS_MAP,
   JobStreet: JOBSTREET_STATUS_MAP,
   LinkedIn: { APPLIED: "APPLIED", CLICKEDAPPLY: "CLICKED_APPLY" },
+  // Indeed's My Jobs already reports ApplyTrack statuses (see history/indeed.mjs).
+  Indeed: {},
   Kalibrr: {
     APPLICATIONCOMPLETE: "APPLIED",
     FORREVIEW: "HR_SCREENING",

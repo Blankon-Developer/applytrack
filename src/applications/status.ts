@@ -1,3 +1,5 @@
+import type { PlatformName } from "../job-boards/parsers/platform.ts";
+
 export type ApplicationStatus =
   | "SAVED"
   | "CLICKED_APPLY"
@@ -105,7 +107,20 @@ export function statusChartColor(status: string, index = 0): string {
   return mapped ?? CHART_PALETTE[index % CHART_PALETTE.length];
 }
 
-export const PLATFORMS = ["JobStreet", "Glints", "LinkedIn", "Kalibrr", "Indeed", "Others"] as const;
+export const PLATFORMS = [
+  "JobStreet",
+  "Glints",
+  "LinkedIn",
+  "Kalibrr",
+  "Indeed",
+  "Others",
+] as const satisfies readonly (PlatformName | "Others")[];
+
+/** Fails to compile when a job board in src/job-boards/boards is missing from PLATFORMS. */
+export type EveryBoardListed = AssertTrue<
+  [Exclude<PlatformName, (typeof PLATFORMS)[number]>] extends [never] ? true : false
+>;
+type AssertTrue<T extends true> = T;
 
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"] as const;
 
