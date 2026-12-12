@@ -59,18 +59,18 @@ function entry(label: string, detail: string, onOpen?: () => void, badge?: strin
   return row;
 }
 
-async function render() {
-  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-  tab = active;
-  platform = platformForUrl(tab?.url);
-  const state = await request<{ configured: boolean; unlocked: boolean }>("status");
-  ({ configured, unlocked } = state);
+/** Shows the sign-in or setup controls that fit the vault's state. */
+function renderAuth() {
   $("authLoggedOut").hidden = unlocked;
   $("authLoggedIn").hidden = !unlocked;
   $("authPassword").hidden = !configured;
   $("passwordForm").hidden = !configured;
   $("setup").hidden = configured;
   $("recover").hidden = !configured;
+}
+
+/** Shows whether the active tab is a supported job board and what can be done there. */
+async function renderTab() {
   $("tabName").textContent = platform ?? "Current tab";
   $("tabPill").textContent = platform ? "Supported" : "Manual capture";
   $("tabPill").classList.toggle("ready", Boolean(platform));
@@ -83,7 +83,18 @@ async function render() {
     button("capture").disabled = false;
   }
   field("autoCaptureToggle").disabled = !unlocked || !platform;
+}
 
+/** How an application got its latest change, as shown in the activity list. */
+function activityLabel(app: VaultData["applications"][number]) {
+  if (app.status === "CLICKED_APPLY") return "Clicked Apply";
+  if (app.source === "IMPORT") return "Synced";
+  if (app.source === "EXTENSION") return "Captured";
+  return "Updated";
+}
+
+/** The five most recently changed applications since the user last cleared the list. */
+async function renderActivity() {
   const list = $("activity");
   list.replaceChildren();
   $("clearActivity").hidden = true;
@@ -109,16 +120,21 @@ async function render() {
         app.jobTitle + " · " + app.companyName,
         app.platform + " · " + new Date(app.updatedAt).toLocaleString(),
         () => void dashboard("dashboard.html#/applications/" + encodeURIComponent(app.id)),
-        app.status === "CLICKED_APPLY"
-          ? "Clicked Apply"
-          : app.source === "IMPORT"
-            ? "Synced"
-            : app.source === "EXTENSION"
-              ? "Captured"
-              : "Updated",
+        activityLabel(app),
       ),
     );
   if (!recent.length) list.append(entry("No recent activity.", ""));
+}
+
+async function render() {
+  const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+  tab = active;
+  platform = platformForUrl(tab?.url);
+  const state = await request<{ configured: boolean; unlocked: boolean }>("status");
+  ({ configured, unlocked } = state);
+  renderAuth();
+  await renderTab();
+  await renderActivity();
 }
 
 function bind(id: string, event: string, handler: (event: Event) => unknown) {
