@@ -16,7 +16,7 @@ import { ThemeProvider } from "./components/theme/theme-provider.tsx";
 import { ToastProvider } from "./components/ui/toaster.tsx";
 import { readData, request } from "./data.ts";
 import { refresh, useRoute } from "./navigation.tsx";
-import { LocalSettings } from "./settings.jsx";
+import { LocalSettings } from "./settings.tsx";
 
 if (localStorage.getItem("applytrack-theme") === "dark") document.documentElement.classList.add("dark");
 
