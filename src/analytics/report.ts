@@ -1,6 +1,6 @@
-﻿import { buildRuleBasedInsights, type InsightReport } from "./insight-rules";
-import { getApplicationsPerMonth, getConversionFunnel, getMetrics, getPlatformPerformance } from "./metrics";
-import { request } from "@/ui/data";
+﻿import { buildRuleBasedInsights, type InsightReport } from "./insight-rules.ts";
+import { getApplicationsPerMonth, getConversionFunnel, getMetrics, getPlatformPerformance } from "./metrics.ts";
+import { request } from "../ui/data.ts";
 
 export async function generateReport() {
   const [metrics, platforms, monthly, funnel] = await Promise.all([

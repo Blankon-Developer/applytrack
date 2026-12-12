@@ -1,12 +1,12 @@
-import type { ApplicationRecord } from "../applications/types";
+import type { ApplicationRecord } from "../applications/types.ts";
 import {
   type ApplicationStatus,
   INTERVIEW_STAGE_STATUSES,
   OFFER_STAGE_STATUSES,
   STATUS_LABEL,
   STATUS_PIPELINE,
-} from "../applications/status";
-import { readData } from "../ui/data";
+} from "../applications/status.ts";
+import { readData } from "../ui/data.ts";
 
 const inStatus = (row: ApplicationRecord, list: readonly ApplicationStatus[]) => list.includes(row.status);
 const count = (apps: ApplicationRecord[], list: readonly ApplicationStatus[]) =>

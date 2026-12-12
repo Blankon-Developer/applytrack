@@ -1,9 +1,9 @@
-﻿import type { Application, ApplicationRecord, ApplicationSortField, SortDirection } from "@/applications/types";
-import { progressPercent, type ApplicationStatus, type AutoStatusTarget } from "@/applications/status";
-import type { InsightReport } from "@/analytics/insight-rules";
-import { boards } from "@/job-boards/platforms.mjs";
+﻿import type { Application, ApplicationRecord, ApplicationSortField, SortDirection } from "../applications/types.ts";
+import { progressPercent, type ApplicationStatus, type AutoStatusTarget } from "../applications/status.ts";
+import type { InsightReport } from "../analytics/insight-rules.ts";
+import { boards } from "../job-boards/platforms.mjs";
 
-export type { ApplicationSortField, SortDirection } from "@/applications/types";
+export type { ApplicationSortField, SortDirection } from "../applications/types.ts";
 
 type ReminderStatus = "PENDING" | "DONE" | "DISMISSED";
 type ReminderRecord = {

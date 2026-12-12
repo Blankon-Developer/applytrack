@@ -1,10 +1,5 @@
-import type {
-  getApplicationsPerMonth,
-  getConversionFunnel,
-  getMetrics,
-  getPlatformPerformance,
-} from "@/analytics/metrics";
-import { toPercent } from "@/ui/utils";
+import type { getApplicationsPerMonth, getConversionFunnel, getMetrics, getPlatformPerformance } from "./metrics.ts";
+import { toPercent } from "../ui/utils.ts";
 
 export type InsightReport = {
   title: string;
