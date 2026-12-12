@@ -1,7 +1,7 @@
 import Link from "@/ui/navigation";
 import { useRouter, useSearchParams } from "@/ui/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, Minimize2, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
 import { STATUS_LABEL, STATUS_STYLE, type ApplicationStatus } from "@/applications/status";
 import { JobFlagBadges } from "@/ui/components/ui/job-flag-badge";
 import { ApplicationDrawer } from "@/ui/components/applications/application-drawer";
@@ -12,6 +12,8 @@ import {
   OPTIONAL_COLUMNS,
   type OptionalColumnKey,
 } from "@/ui/components/applications/table/optional-columns";
+import { BulkActionsBar } from "@/ui/components/applications/table/bulk-actions-bar";
+import { useRowSelection } from "@/ui/components/applications/table/use-row-selection";
 import { StageProgressBar } from "@/ui/components/applications/table/stage-progress-bar";
 import { cn, formatAppliedDate } from "@/ui/utils";
 import { bulkApplications, changeApplicationStatus, type ApplicationSortField, type SortDirection } from "@/ui/data";
@@ -62,7 +64,6 @@ export function ApplicationsTable({
   const { toast } = useToast();
 
   const [rows, setRows] = useState<ApplicationTableRow[]>(initialItems);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [openSortMenu, setOpenSortMenu] = useState<ApplicationSortField | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<OptionalColumnKey[]>([]);
@@ -70,9 +71,10 @@ export function ApplicationsTable({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
 
+  const { selectedIds, allSelected, toggleAll, toggleOne, clear: clearSelection } = useRowSelection(rows, initialItems);
+
   useEffect(() => {
     setRows(initialItems);
-    setSelectedIds(new Set());
   }, [initialItems]);
 
   useEffect(() => {
@@ -105,23 +107,6 @@ export function ApplicationsTable({
     setQuery({ sortBy: null, sortDir: null, page: null });
   }
 
-  function toggleAll() {
-    if (selectedIds.size === rows.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(rows.map((r) => r.id)));
-    }
-  }
-
-  function toggleOne(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   async function inlineStatusChange(id: string, nextStatus: ApplicationStatus) {
     const prevRow = rows.find((r) => r.id === id);
     if (!prevRow || prevRow.status === nextStatus) return;
@@ -147,7 +132,7 @@ export function ApplicationsTable({
       const ids = [...selectedIds];
       const data = await bulkApplications({ action: "status", ids, status });
       setRows((cur) => cur.map((r) => (selectedIds.has(r.id) ? { ...r, status } : r)));
-      setSelectedIds(new Set());
+      clearSelection();
       toast(
         `Updated ${data.updated ?? ids.length} application${ids.length === 1 ? "" : "s"} to ${STATUS_LABEL[status]}`,
       );
@@ -170,7 +155,7 @@ export function ApplicationsTable({
       const ids = [...selectedIds];
       await bulkApplications({ action: "delete", ids });
       setRows((cur) => cur.filter((r) => !selectedIds.has(r.id)));
-      setSelectedIds(new Set());
+      clearSelection();
       toast(`Deleted ${count} application${count === 1 ? "" : "s"}`);
       router.refresh();
     } catch {
@@ -180,7 +165,6 @@ export function ApplicationsTable({
     }
   }
 
-  const allSelected = rows.length > 0 && selectedIds.size === rows.length;
   const shownColumns = fullscreen ? OPTIONAL_COLUMNS.filter((column) => visibleColumns.includes(column.key)) : [];
 
   function sortHeader(key: ApplicationSortField, className?: string) {
@@ -220,46 +204,13 @@ export function ApplicationsTable({
 
           <div className="flex items-center gap-2">
             {selectedIds.size > 0 && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/80 px-2.5 py-1 text-xs dark:border-violet-500/30 dark:bg-violet-500/15">
-                <span className="font-semibold text-violet-700 dark:text-violet-300">{selectedIds.size} selected</span>
-                <select
-                  aria-label="Bulk change status"
-                  disabled={bulkBusy}
-                  defaultValue=""
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      void handleBulkStatus(e.target.value as ApplicationStatus);
-                      e.target.value = "";
-                    }
-                  }}
-                  className="rounded-lg border border-violet-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 outline-none dark:border-white/10 dark:bg-[#16171C] dark:text-zinc-200"
-                >
-                  <option value="" disabled>
-                    Set status…
-                  </option>
-                  {Object.entries(STATUS_LABEL).map(([val, label]) => (
-                    <option key={val} value={val}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={bulkBusy}
-                  onClick={() => void handleBulkDelete()}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 font-semibold text-rose-600 hover:bg-rose-100/70 dark:text-rose-300 dark:hover:bg-rose-500/20"
-                >
-                  <Trash2 className="h-3 w-3" /> Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedIds(new Set())}
-                  className="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
-                  aria-label="Clear selection"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <BulkActionsBar
+                count={selectedIds.size}
+                busy={bulkBusy}
+                onStatus={(status) => void handleBulkStatus(status)}
+                onDelete={() => void handleBulkDelete()}
+                onClear={clearSelection}
+              />
             )}
 
             {fullscreen && <ColumnChooser visible={visibleColumns} onChange={setVisibleColumns} />}
