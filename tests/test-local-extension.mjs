@@ -90,6 +90,8 @@ async function start() {
       "--user-data-dir=" + profile,
       "--disable-extensions-except=" + extension,
       "--load-extension=" + extension,
+      // Chromium refuses to start its sandbox as root, which is the default in containers and CI images.
+      ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
       "about:blank",
     ],
     { stdio: process.env.APPLYTRACK_TEST_BROWSER_LOG ? "inherit" : "ignore", windowsHide: true },
