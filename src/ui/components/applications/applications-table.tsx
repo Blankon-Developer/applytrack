@@ -2,9 +2,6 @@ import Link from "@/ui/navigation";
 import { useRouter, useSearchParams } from "@/ui/navigation";
 import { useEffect, useState } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -197,6 +194,23 @@ export function ApplicationsTable({
 
   const allSelected = rows.length > 0 && selectedIds.size === rows.length;
 
+  function sortHeader(key: ApplicationSortField, className?: string) {
+    const column = SORTABLE_COLUMNS.find((item) => item.key === key)!;
+    return (
+      <SortHeader
+        key={key}
+        column={column}
+        className={className}
+        sortBy={sortBy}
+        sortDir={sortDir}
+        open={openSortMenu === key}
+        onToggle={() => setOpenSortMenu((cur) => (cur === key ? null : key))}
+        onSort={(dir) => applySort(key, dir)}
+        onReset={resetSort}
+      />
+    );
+  }
+
   return (
     <>
       <div
@@ -338,18 +352,7 @@ export function ApplicationsTable({
                   />
                 </th>
 
-                {SORTABLE_COLUMNS.slice(0, 3).map((col) => (
-                  <SortHeader
-                    key={col.key}
-                    column={col}
-                    sortBy={sortBy}
-                    sortDir={sortDir}
-                    open={openSortMenu === col.key}
-                    onToggle={() => setOpenSortMenu((cur) => (cur === col.key ? null : col.key))}
-                    onSort={(dir) => applySort(col.key, dir)}
-                    onReset={resetSort}
-                  />
-                ))}
+                {SORTABLE_COLUMNS.slice(0, 3).map((col) => sortHeader(col.key))}
 
                 <th scope="col" className="px-4 py-3">
                   Location
@@ -362,135 +365,8 @@ export function ApplicationsTable({
                   <th className="px-4 py-3">Company location</th>
                 )}
                 {fullscreen && visibleColumns.includes("source") && <th className="px-4 py-3">Added via</th>}
-                {(() => {
-                  const col = SORTABLE_COLUMNS.find((item) => item.key === "progress")!;
-                  const isSorted = sortBy === col.key;
-                  return (
-                    <th
-                      className={cn(
-                        "hidden relative px-4 py-3 select-none lg:table-cell",
-                        isSorted &&
-                          "border-t-2 border-t-violet-500 bg-[var(--table-sort-bg)] text-violet-700 dark:text-violet-300",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenSortMenu((cur) => (cur === col.key ? null : col.key));
-                        }}
-                        className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white"
-                      >
-                        Progress{" "}
-                        {isSorted ? (
-                          sortDir === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          )
-                        ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-45" />
-                        )}
-                      </button>
-                      {openSortMenu === col.key && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute left-3 top-full z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-xs font-medium normal-case tracking-normal text-slate-700 shadow-lg dark:border-white/10 dark:bg-[#1C1E24] dark:text-zinc-200"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => applySort(col.key, "asc")}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" /> Ascending
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => applySort(col.key, "desc")}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" /> Descending
-                          </button>
-                          {isSorted && (
-                            <button
-                              type="button"
-                              onClick={resetSort}
-                              className="mt-0.5 flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 text-left text-slate-400 hover:bg-slate-100 dark:border-white/10 dark:text-zinc-500 dark:hover:bg-white/5"
-                            >
-                              Reset sort
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </th>
-                  );
-                })()}
-
-                {/* Status Sortable Header */}
-                {(() => {
-                  const col = SORTABLE_COLUMNS.find((item) => item.key === "status")!;
-                  const isSorted = sortBy === col.key;
-                  return (
-                    <th
-                      className={cn(
-                        "relative px-4 py-3 select-none",
-                        isSorted &&
-                          "border-t-2 border-t-violet-500 bg-[var(--table-sort-bg)] text-violet-700 dark:text-violet-300",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenSortMenu((cur) => (cur === col.key ? null : col.key));
-                        }}
-                        className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white"
-                      >
-                        <span>{col.label}</span>
-                        {isSorted ? (
-                          sortDir === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          )
-                        ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-45" />
-                        )}
-                      </button>
-
-                      {openSortMenu === col.key && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute left-3 top-full z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-xs font-medium normal-case tracking-normal text-slate-700 shadow-lg dark:border-white/10 dark:bg-[#1C1E24] dark:text-zinc-200"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => applySort(col.key, "asc")}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" /> Ascending
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => applySort(col.key, "desc")}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" /> Descending
-                          </button>
-                          {isSorted && (
-                            <button
-                              type="button"
-                              onClick={resetSort}
-                              className="mt-0.5 flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 text-left text-slate-400 hover:bg-slate-100 dark:border-white/10 dark:text-zinc-500 dark:hover:bg-white/5"
-                            >
-                              Reset sort
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </th>
-                  );
-                })()}
+                {sortHeader("progress", "hidden lg:table-cell")}
+                {sortHeader("status")}
 
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
