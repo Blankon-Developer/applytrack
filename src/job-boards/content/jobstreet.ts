@@ -1,21 +1,28 @@
 import { readJobPage as applyTrackReadJobPage } from "../capture.ts";
+import type { JobPage } from "../capture.ts";
+
+/** The job being applied to, kept as this tab's apply flow until the submission is confirmed. */
+type JobStreetFlow = JobPage & { jobUrl: string; attempted: boolean; handoff?: boolean; expiresAt: number };
+/** Posting details jobstreet-page.ts read from JobStreet's own requests. */
+type PostedDetails = { jobId: string; employmentType?: string; salary?: string; location?: string };
 
 (() => {
   const postingId = () => location.pathname.match(/^\/(?:id\/)?job\/(\d+)\/?$/)?.[1];
   const formId = () => location.pathname.match(/^\/(?:id\/)?job\/(\d+)\/apply(?:\/|$)/)?.[1];
   const success =
     /^(?:(?:your )?application (?:has been |was )?(?:successfully )?(?:submitted|sent)|you(?: have|'ve) (?:successfully )?applied|successfully applied|thanks? (?:you )?for applying|lamaran(?: kamu| anda|mu)? (?:(?:telah|sudah) )?(?:berhasil )?(?:dikirim(?:kan)?|terkirim)|berhasil melamar)(?: (?:to|ke) .+)?[.!]?$/i;
-  let pending;
-  let details;
+  let pending: JobStreetFlow | undefined;
+  let details: PostedDetails | undefined;
   let checking = false;
-  let armedHere;
-  const message = (type, details) => chrome.runtime.sendMessage({ type, ...details }).catch(() => undefined);
+  let armedHere: string | undefined;
+  const message = (type: string, details?: Record<string, unknown>) =>
+    chrome.runtime.sendMessage({ type, ...details }).catch(() => undefined);
   const loaded = message("APPLYTRACK_FLOW_READ").then(({ payload } = {}) => {
     if (payload?.expiresAt > Date.now()) pending ??= payload;
   });
 
   function successVisible() {
-    const elements = document.querySelectorAll(
+    const elements = document.querySelectorAll<HTMLElement>(
       "main h1, main h2, [role='alert'], [role='status'], [role='dialog'] h1, [role='dialog'] h2",
     );
     return [...elements].some(
@@ -26,7 +33,7 @@ import { readJobPage as applyTrackReadJobPage } from "../capture.ts";
     );
   }
 
-  function arm(payload) {
+  function arm(payload: JobStreetFlow) {
     pending = payload;
     void message("APPLYTRACK_FLOW_WRITE", { payload });
   }
@@ -47,9 +54,14 @@ import { readJobPage as applyTrackReadJobPage } from "../capture.ts";
       if (!event.isTrusted) return;
       const control =
         event.target instanceof Element
-          ? event.target.closest("a, button, [role='button'], input[type='submit']")
+          ? event.target.closest<HTMLElement>("a, button, [role='button'], input[type='submit']")
           : null;
-      const label = (control?.getAttribute("aria-label") || control?.innerText || control?.value || "").trim();
+      const label = (
+        control?.getAttribute("aria-label") ||
+        control?.innerText ||
+        (control as HTMLInputElement | null)?.value ||
+        ""
+      ).trim();
       if (
         /^(?:kirim(?: lamaran)?|ajukan lamaran|submit(?: application)?|send application)$/i.test(label) &&
         (formId() || pending)
@@ -95,11 +107,11 @@ import { readJobPage as applyTrackReadJobPage } from "../capture.ts";
     true,
   );
 
-  async function captureConfirmed(confirmedId) {
+  async function captureConfirmed(confirmedId?: string) {
     await loaded;
     if (checking) return;
     const url = confirmedId && "https://id.jobstreet.com/id/job/" + confirmedId;
-    const current = pending?.expiresAt > Date.now() ? pending : undefined;
+    const current = (pending?.expiresAt ?? 0) > Date.now() ? pending : undefined;
     const id = formId() || postingId();
     if (!confirmedId && (!current?.attempted || !successVisible() || (id && !current.jobUrl.endsWith("/" + id))))
       return;
