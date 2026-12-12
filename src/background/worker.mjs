@@ -8,6 +8,8 @@ import { forgetRevokedSyncs, retryBoardSync, syncBoard } from "./board-sync.mjs"
 import { acceptJobStreetRows } from "../job-boards/board-readers.mjs";
 import { platformForUrl, reconcileScripts } from "../job-boards/platforms.mjs";
 
+// The service worker: registers Chrome event listeners and routes messages. The work happens in the
+// modules imported above.
 const trustedPages = ["dashboard.html", "popup.html", "vault.html", "capture-panel.html"];
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
@@ -41,23 +43,30 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
 chrome.notifications.onClicked.addListener((id) => {
   if (id === "applytrack-reminders") void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
 });
-chrome.runtime.onMessage.addListener((message, sender, respond) => {
+// Messages from ApplyTrack's own pages. Board sync and script registration run outside the vault queue.
+function handleExtensionRequest(message, sender) {
+  if (message.action === "sync-board") return syncBoard(message.input ?? {});
+  if (message.action === "register-boards") return reconcileScripts();
+  return serialize(() => handleVaultRequest(message, sender));
+}
+
+function isTrustedPage(sender) {
   const url = sender.url?.split(/[?#]/, 1)[0];
+  return trustedPages.some((page) => chrome.runtime.getURL(page) === url);
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return;
   const failure = (error) =>
     respond({ ok: false, error: error instanceof Error ? error.message : "The operation failed." });
-  if (message.type === "vault-request" && trustedPages.some((page) => chrome.runtime.getURL(page) === url)) {
-    const operation =
-      message.action === "sync-board"
-        ? syncBoard(message.input ?? {})
-        : message.action === "register-boards"
-          ? reconcileScripts()
-          : serialize(() => handleVaultRequest(message, sender));
-    operation.then((value) => respond({ ok: true, value }), failure);
+  if (message.type === "vault-request" && isTrustedPage(sender)) {
+    handleExtensionRequest(message, sender).then((value) => respond({ ok: true, value }), failure);
     return true;
   }
+  // Everything else must come from a supported job board's top frame.
   const platform = platformForUrl(sender.url);
   if (!platform || sender.frameId !== 0 || !sender.tab?.id) return;
+  // JobStreet hands over its Applied Jobs list during a sync; this does not touch the vault.
   if (message.type === "APPLYTRACK_SYNC_JOBSTREET" && platform === "JobStreet") {
     respond({ ok: acceptJobStreetRows(sender, message.jobs) });
     return;
