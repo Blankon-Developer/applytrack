@@ -14,10 +14,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { STATUS_LABEL, STATUS_STYLE, progressPercent, type ApplicationStatus } from "@/applications/status";
+import { STATUS_LABEL, STATUS_STYLE, type ApplicationStatus } from "@/applications/status";
 import { JobFlagBadges } from "@/ui/components/ui/job-flag-badge";
 import { ApplicationDrawer } from "@/ui/components/applications/application-drawer";
 import { useToast } from "@/ui/components/ui/toaster";
+import { SortHeader, type SortableColumn } from "@/ui/components/applications/table/sort-header";
+import { StageProgressBar } from "@/ui/components/applications/table/stage-progress-bar";
 import { cn, formatAppliedDate } from "@/ui/utils";
 import { bulkApplications, changeApplicationStatus, type ApplicationSortField, type SortDirection } from "@/ui/data";
 
@@ -39,11 +41,7 @@ export type ApplicationTableRow = {
   jobFlag: string | null;
 };
 
-const SORTABLE_COLUMNS: {
-  key: ApplicationSortField;
-  label: string;
-  className?: string;
-}[] = [
+const SORTABLE_COLUMNS: SortableColumn[] = [
   { key: "jobTitle", label: "Position" },
   { key: "platform", label: "Platform" },
   { key: "appliedAt", label: "Applied" },
@@ -57,34 +55,6 @@ const OPTIONAL_COLUMNS = [
   { key: "companyLocation", label: "Company location" },
   { key: "source", label: "Added via" },
 ] as const;
-
-function StageProgressBar({ status }: { status: ApplicationStatus }) {
-  const pct = progressPercent(status);
-  const segments = 4;
-  const filled = Math.max(1, Math.round((pct / 100) * segments));
-  const color =
-    status === "REJECTED"
-      ? "bg-rose-400"
-      : status === "ACCEPTED" || status === "OFFER"
-        ? "bg-emerald-500"
-        : status === "WITHDRAWN"
-          ? "bg-amber-400"
-          : "bg-indigo-500";
-
-  return (
-    <div className="flex items-center gap-2" title={`${pct}% pipeline progress`}>
-      <div className="flex w-20 gap-1">
-        {Array.from({ length: segments }).map((_, i) => (
-          <span
-            key={i}
-            className={cn("h-1.5 flex-1 rounded-full", i < filled ? color : "bg-slate-200 dark:bg-white/10")}
-          />
-        ))}
-      </div>
-      <span className="text-[11px] font-medium text-slate-400 tabular-nums dark:text-zinc-500">{pct}%</span>
-    </div>
-  );
-}
 
 export function ApplicationsTable({
   initialItems,
@@ -368,80 +338,18 @@ export function ApplicationsTable({
                   />
                 </th>
 
-                {SORTABLE_COLUMNS.slice(0, 3).map((col) => {
-                  const isSorted = sortBy === col.key;
-                  return (
-                    <th
-                      key={col.key}
-                      className={cn(
-                        "relative px-4 py-3 select-none",
-                        isSorted &&
-                          "border-t-2 border-t-violet-500 bg-[var(--table-sort-bg)] text-violet-700 dark:text-violet-300",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenSortMenu((cur) => (cur === col.key ? null : col.key));
-                        }}
-                        className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white"
-                      >
-                        <span>{col.label}</span>
-                        {isSorted ? (
-                          sortDir === "asc" ? (
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          )
-                        ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-45" />
-                        )}
-                      </button>
-
-                      {openSortMenu === col.key && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute left-3 top-full z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-xs font-medium normal-case tracking-normal text-slate-700 shadow-lg dark:border-white/10 dark:bg-[#1C1E24] dark:text-zinc-200"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => applySort(col.key, "asc")}
-                            className={cn(
-                              "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5",
-                              isSorted &&
-                                sortDir === "asc" &&
-                                "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
-                            )}
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" /> Ascending
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => applySort(col.key, "desc")}
-                            className={cn(
-                              "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5",
-                              isSorted &&
-                                sortDir === "desc" &&
-                                "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
-                            )}
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" /> Descending
-                          </button>
-                          {isSorted && (
-                            <button
-                              type="button"
-                              onClick={resetSort}
-                              className="mt-0.5 flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 text-left text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:border-white/10 dark:text-zinc-500 dark:hover:bg-white/5"
-                            >
-                              Reset sort
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </th>
-                  );
-                })}
+                {SORTABLE_COLUMNS.slice(0, 3).map((col) => (
+                  <SortHeader
+                    key={col.key}
+                    column={col}
+                    sortBy={sortBy}
+                    sortDir={sortDir}
+                    open={openSortMenu === col.key}
+                    onToggle={() => setOpenSortMenu((cur) => (cur === col.key ? null : col.key))}
+                    onSort={(dir) => applySort(col.key, dir)}
+                    onReset={resetSort}
+                  />
+                ))}
 
                 <th scope="col" className="px-4 py-3">
                   Location
