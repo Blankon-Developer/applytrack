@@ -4,7 +4,7 @@ import { forgetFlow } from "./apply-flow.ts";
 import { handleVaultRequest } from "./vault-actions.mjs";
 import { acceptsPageMessage } from "./message-rules.ts";
 import { handlePageMessage } from "./page-messages.mjs";
-import { forgetRevokedSyncs, retryBoardSync, syncBoard } from "./board-sync.mjs";
+import { forgetRevokedSyncs, retryBoardSync, syncBoard } from "./board-sync.ts";
 import { acceptJobStreetRows } from "../job-boards/history/jobstreet.ts";
 import { platformForUrl, reconcileScripts } from "../job-boards/platforms.ts";
 

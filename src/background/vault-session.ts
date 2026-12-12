@@ -18,7 +18,7 @@ export const PASSWORD = "applytrack-password-v1";
 export const RECOVERY = "applytrack-recovery-v1";
 
 /** The unlocked session. `key` holds the data key's bytes; `expiresAt` is null when auto-lock is off. */
-type VaultSession = { key: number[]; expiresAt: number | null; id: string };
+export type VaultSession = { key: number[]; expiresAt: number | null; id: string };
 type UnlockThrottle = { failures: number; until: number };
 export type VaultChange = "lock" | "unlock" | "data";
 
