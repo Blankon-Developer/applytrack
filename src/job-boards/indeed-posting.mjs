@@ -18,7 +18,7 @@ function readRootProps(html) {
 }
 
 // Also injected directly into a loaded job page, so all parsing stays self-contained.
-function readIndeedFields(expectedKey, rootProps = globalThis._rootProps) {
+export function readIndeedFields(expectedKey, rootProps = globalThis._rootProps) {
   const clean = (value, max = 100) =>
     typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
   function formatSalary(models, header) {

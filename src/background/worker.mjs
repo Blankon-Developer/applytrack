@@ -232,7 +232,8 @@ async function loadGlintsSubmissionDetails(sender, message) {
   }
 }
 
-async function readGlintsCaptureDetails(jobId, title, company, appliedAt, requireApplied = false) {
+// Injected into a Glints tab, so it must not use anything outside its own body.
+export async function readGlintsCaptureDetails(jobId, title, company, appliedAt, requireApplied = false) {
   if (location.origin !== "https://glints.com") return {};
   const normalize = (value) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "");
   const recent = performance.getEntriesByType("resource").flatMap(({ name }) => {

@@ -15,27 +15,26 @@ async function scriptResult(tab, func, args = []) {
   return entry?.result;
 }
 
+// Injected into a Kalibrr tab, so it must not use anything outside its own body.
+export async function readKalibrrPostingLocation(expectedOrigin, jobId) {
+  if (location.origin !== expectedOrigin || !/^\d{1,24}$/.test(jobId)) return "";
+  const response = await fetch("/kjp/jobs/" + jobId, {
+    credentials: "same-origin",
+    redirect: "error",
+    signal: AbortSignal.timeout(4_000),
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) return "";
+  const job = await response.json();
+  if (String(job?.id) !== jobId) return "";
+  const address = [job.google_location?.formatted_address, job.google_location?.raw_string].find(
+    (value) => typeof value === "string" && value.trim(),
+  );
+  return address?.trim().slice(0, 200) ?? "";
+}
+
 export async function fetchKalibrrPostingLocation(tab, origin, id) {
-  return scriptResult(
-    tab,
-    async (expectedOrigin, jobId) => {
-      if (location.origin !== expectedOrigin || !/^\d{1,24}$/.test(jobId)) return "";
-      const response = await fetch("/kjp/jobs/" + jobId, {
-        credentials: "same-origin",
-        redirect: "error",
-        signal: AbortSignal.timeout(4_000),
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) return "";
-      const job = await response.json();
-      if (String(job?.id) !== jobId) return "";
-      const address = [job.google_location?.formatted_address, job.google_location?.raw_string].find(
-        (value) => typeof value === "string" && value.trim(),
-      );
-      return address?.trim().slice(0, 200) ?? "";
-    },
-    [origin, id],
-  ).catch(() => "");
+  return scriptResult(tab, readKalibrrPostingLocation, [origin, id]).catch(() => "");
 }
 
 async function readLinkedIn(tab) {
