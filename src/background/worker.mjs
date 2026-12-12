@@ -107,6 +107,17 @@ async function openData(record) {
   return { key, data };
 }
 
+// Encrypts the data and stores it as the next revision of the vault record.
+async function writeData(record, key, data) {
+  await writeVault({ ...record, payload: await encryptVault(key, data), revision: record.revision + 1 });
+}
+
+// Stores changed data and tells open extension pages to reload it.
+async function saveData(record, key, data) {
+  await writeData(record, key, data);
+  stateChanged("data");
+}
+
 // Failed attempts are kept in session storage so restarting the service worker does not reset them.
 async function unlockKey(secret, envelope, purpose) {
   const throttle = (await chrome.storage.session.get(UNLOCK_THROTTLE))[UNLOCK_THROTTLE] ?? { failures: 0, until: 0 };
@@ -357,12 +368,7 @@ async function savePlatformRows(record, key, data, platform, rows, trigger) {
   }
   const summary = applyPlatformRows(data, platform, rows, trigger);
   if (summary.created || summary.updated) {
-    await writeVault({
-      ...record,
-      payload: await encryptVault(key, data),
-      revision: record.revision + 1,
-    });
-    stateChanged("data");
+    await saveData(record, key, data);
   }
   return summary;
 }
@@ -379,12 +385,7 @@ async function fillKalibrrCaptureLocation(sender, { jobId, applicationId, sessio
     if (!item || item.location || postingId("Kalibrr", item.jobUrl) !== jobId) return;
     item.location = location.trim().slice(0, 200);
     item.updatedAt = new Date().toISOString();
-    await writeVault({
-      ...record,
-      payload: await encryptVault(key, data),
-      revision: record.revision + 1,
-    });
-    stateChanged("data");
+    await saveData(record, key, data);
   });
 }
 
@@ -408,12 +409,7 @@ async function fillCaptureMetadata({ platform, jobId, applicationId, sessionId, 
     ))
       return;
     Object.assign(item, fillMissingJobDetails(item, fields), { updatedAt: new Date().toISOString() });
-    await writeVault({
-      ...record,
-      payload: await encryptVault(key, data),
-      revision: record.revision + 1,
-    });
-    stateChanged("data");
+    await saveData(record, key, data);
   });
 }
 
@@ -565,12 +561,7 @@ async function platformMessage(message, sender, platform) {
         ((!item.salary && salary) || (!item.employmentType && employmentType) || (!item.location && location))
       ) {
         Object.assign(item, fillMissingJobDetails(item, details[id]), { updatedAt: new Date().toISOString() });
-        await writeVault({
-          ...record,
-          payload: await encryptVault(key, data),
-          revision: record.revision + 1,
-        });
-        stateChanged("data");
+        await saveData(record, key, data);
       }
     }
     return { ok: true };
@@ -924,8 +915,7 @@ async function handle({ action, input = {} }, sender) {
     default:
       throw new Error("Unknown ApplyTrack action.");
   }
-  const payload = await encryptVault(key, updated);
-  await writeVault({ ...record, payload, revision: record.revision + 1 });
+  await writeData(record, key, updated);
   await remember(key, updated.settings);
   refreshReminders();
   stateChanged("data");
