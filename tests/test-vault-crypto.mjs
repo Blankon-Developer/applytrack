@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createBackup, decryptVault, encryptVault, newDataKey, normalizeCode, openBackup,
-  protect, recoveryCode, requirePassphrase, requireVaultPassword, unprotect,
+  OutdatedFormatError, protect, recoveryCode, requirePassphrase, requireVaultPassword, unprotect,
 } from "../src/vault/crypto.mjs";
 import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.mjs";
 import { argon2id } from "hash-wasm";
@@ -123,4 +123,34 @@ test("checkKdf accepts the defaults and rejects unsafe parameters", () => {
   ]) {
     assert.throws(() => checkKdf(params), { message: "Invalid encrypted data." }, JSON.stringify(params));
   }
+});
+
+test("protect writes a versioned Argon2id envelope", async () => {
+  const envelope = await protect(secret, value, PURPOSE);
+  assert.deepEqual(Object.keys(envelope).sort(), ["ciphertext", "iv", "kdf", "salt", "v"]);
+  assert.equal(envelope.v, 2);
+  assert.deepEqual(envelope.kdf, ARGON2ID);
+  assert.notEqual(envelope.kdf, ARGON2ID);
+});
+
+test("unprotect rejects envelopes from the PBKDF2 format as outdated", async () => {
+  const legacy = await protect(secret, value, PURPOSE);
+  delete legacy.v;
+  delete legacy.kdf;
+  await assert.rejects(unprotect(secret, legacy, PURPOSE), OutdatedFormatError);
+  await assert.rejects(unprotect(secret, { ...legacy, v: 1, kdf: ARGON2ID }, PURPOSE), OutdatedFormatError);
+});
+
+test("unprotect refuses out-of-bounds KDF parameters before deriving", async () => {
+  const envelope = await protect(secret, value, PURPOSE);
+  const started = performance.now();
+  await assert.rejects(unprotect(secret, { ...envelope, kdf: { ...ARGON2ID, m: 1 << 22 } }, PURPOSE),
+    { message: "Invalid encrypted data." });
+  assert.ok(performance.now() - started < 50);
+});
+
+test("openBackup reports version 1 backups as outdated", async () => {
+  const backup = await createBackup("a long backup passphrase", {});
+  assert.equal(backup.version, 2);
+  await assert.rejects(openBackup("a long backup passphrase", { ...backup, version: 1 }), OutdatedFormatError);
 });

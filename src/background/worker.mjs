@@ -1,6 +1,6 @@
 ﻿import {
   createBackup, decryptVault, encryptVault, newDataKey, normalizeCode,
-  openBackup, protect, requireVaultPassword, unprotect,
+  openBackup, OutdatedFormatError, protect, requireVaultPassword, unprotect,
 } from "../vault/crypto.mjs";
 import { deleteVault, readVault, writeVault } from "../vault/storage.mjs";
 import { emptyData, importExcelApplications, lockDurations, mergeData, saveApplication, saveReminder, statuses, validateData, validateReport } from "../applications/model.mjs";
@@ -79,7 +79,8 @@ async function openData(record) {
 async function unlockKey(secret, envelope, purpose) {
   try {
     return await unprotect(secret, envelope, purpose);
-  } catch {
+  } catch (error) {
+    if (error instanceof OutdatedFormatError) throw error;
     throw new Error(purpose === PASSWORD ? "Incorrect password." : "Incorrect recovery code.");
   }
 }

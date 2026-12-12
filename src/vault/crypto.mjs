@@ -1,6 +1,12 @@
+import { ARGON2ID, checkKdf, deriveAesKey } from "./kdf.mjs";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const rounds = 600_000;
+const ENVELOPE_VERSION = 2;
+const BACKUP_VERSION = 2;
+
+// Data in a format this build no longer reads, as opposed to a wrong secret or damaged data.
+export class OutdatedFormatError extends Error {}
 
 function random(size) {
   return crypto.getRandomValues(new Uint8Array(size));
@@ -52,18 +58,11 @@ export function newDataKey() {
   return random(32);
 }
 
-async function derivedKey(secret, salt) {
+function derivedKey(secret, salt, params) {
   if (typeof secret !== "string" || !secret.length || secret.length > 256) {
     throw new Error("Enter a valid passphrase.");
   }
-  const material = await crypto.subtle.importKey("raw", encoder.encode(secret), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds },
-    material,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
+  return deriveAesKey(secret, salt, params);
 }
 
 async function seal(key, value, purpose) {
@@ -83,12 +82,18 @@ function open(key, envelope, purpose) {
 
 export async function protect(secret, value, purpose) {
   const salt = random(16);
-  const key = await derivedKey(secret, salt);
-  return { salt: base64(salt), ...await seal(key, value, purpose) };
+  const key = await derivedKey(secret, salt, ARGON2ID);
+  return { v: ENVELOPE_VERSION, kdf: { ...ARGON2ID }, salt: base64(salt), ...await seal(key, value, purpose) };
 }
 
 export async function unprotect(secret, envelope, purpose) {
-  const key = await derivedKey(secret, bytes(envelope.salt, 16));
+  if (envelope?.v !== ENVELOPE_VERSION || !envelope.kdf) {
+    throw new OutdatedFormatError(
+      "This data was created by an older ApplyTrack build and can no longer be opened. Start over with an empty vault.",
+    );
+  }
+  const params = checkKdf(envelope.kdf);
+  const key = await derivedKey(secret, bytes(envelope.salt, 16), params);
   return new Uint8Array(await open(key, envelope, purpose));
 }
 
@@ -108,7 +113,7 @@ export async function decryptVault(rawKey, envelope) {
 export async function createBackup(passphrase, data) {
   return {
     format: "applytrack-backup",
-    version: 1,
+    version: BACKUP_VERSION,
     payload: await protect(
       requirePassphrase(passphrase), encoder.encode(JSON.stringify(data)), "applytrack-backup-v1",
     ),
@@ -116,8 +121,9 @@ export async function createBackup(passphrase, data) {
 }
 
 export async function openBackup(passphrase, backup) {
-  if (backup?.format !== "applytrack-backup" || backup.version !== 1) {
-    throw new Error("This backup format is unsupported.");
+  if (backup?.format !== "applytrack-backup") throw new Error("This backup format is unsupported.");
+  if (backup.version !== BACKUP_VERSION) {
+    throw new OutdatedFormatError("This backup was created by an older ApplyTrack build and is no longer supported.");
   }
   try {
     return JSON.parse(decoder.decode(await unprotect(passphrase, backup.payload, "applytrack-backup-v1")));
