@@ -6,14 +6,11 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import ts from "typescript";
-import { loadWorker } from "./support/worker.mjs";
 import { readJobPage } from "../src/job-boards/capture.mjs";
 import { readKalibrrApplications, readLinkedInTrackerJobs } from "../src/job-boards/readers.mjs";
 import { readKalibrrPostingLocation } from "../src/job-boards/board-readers.mjs";
 import { readIndeedFields } from "../src/job-boards/indeed-posting.mjs";
-
-await loadWorker();
-const { readGlintsCaptureDetails } = await import("../src/background/worker.mjs");
+import { readGlintsCaptureDetails } from "../src/background/glints-capture.mjs";
 
 const injected = {
   readJobPage,
