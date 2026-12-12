@@ -1,4 +1,24 @@
 // Mirror status changes made by the user in Indeed My jobs.
+
+/**
+ * A My jobs row as indeed-myjobs-page.ts posts it. Only jobKey and status are checked on arrival; a missing
+ * timestamp makes every comparison with it false.
+ */
+type MyJobsRow = {
+  jobKey: string;
+  status: string;
+  timestamp: number;
+  explicitReset?: unknown;
+  isSubmitted?: unknown;
+  jobTitle?: string;
+  companyName?: string;
+  location?: unknown;
+  jobUrl?: unknown;
+  jobClosed?: unknown;
+  applyTime?: unknown;
+};
+type CardJob = { jobKey?: string; jobTitle: string; companyName: string };
+
 (() => {
   const statusByLabel = new Map([
     ["interviewing", "INTERVIEW"],
@@ -28,16 +48,17 @@
   ]);
   const updateLabel = /^update (?:your application |application )?status$/i;
   const controlSelector = "button, [role='button'], a, input[type='button']";
-  const normalize = (value) => (value ?? "").trim().replace(/\s+/g, " ");
-  const labels = (element) => [element.innerText, element.getAttribute("aria-label"), element.value].map(normalize);
-  const isUpdateControl = (element) => labels(element).some((text) => updateLabel.test(text));
-  const lines = (element) => (element.innerText ?? "").split(/\r?\n/).map(normalize).filter(Boolean);
-  const visible = (element) => element.getClientRects().length > 0;
+  const normalize = (value: string | null | undefined) => (value ?? "").trim().replace(/\s+/g, " ");
+  const labels = (element: HTMLElement) =>
+    [element.innerText, element.getAttribute("aria-label"), (element as HTMLInputElement).value].map(normalize);
+  const isUpdateControl = (element: HTMLElement) => labels(element).some((text) => updateLabel.test(text));
+  const lines = (element: HTMLElement) => (element.innerText ?? "").split(/\r?\n/).map(normalize).filter(Boolean);
+  const visible = (element: Element) => element.getClientRects().length > 0;
   const isMyJobsList = () => /^\/(?:applied|interviews|archived)\/?$/i.test(location.pathname);
   const jobKeyPattern = /^[a-f0-9]{16}$/i;
-  const statusFor = (row) =>
+  const statusFor = (row: MyJobsRow) =>
     row.explicitReset === true && row.status === "APPLIED" ? "APPLIED" : reportedStatus.get(row.status);
-  function syncFields(row) {
+  function syncFields(row: MyJobsRow) {
     const verified = row.isSubmitted === true && row.jobTitle && row.companyName;
     return {
       jobKey: row.jobKey,
@@ -58,20 +79,20 @@
         : {}),
     };
   }
-  let listSnapshot;
+  let listSnapshot: { pathname: string; rows: MyJobsRow[] } | undefined;
   // A successful write can arrive without another list request.
-  const confirmedUpdates = new Map();
+  const confirmedUpdates = new Map<string, MyJobsRow>();
 
-  function readJobKey(card) {
+  function readJobKey(card: Element): string | undefined {
     const identityAttributes = ["data-jk", "data-jobkey", "data-job-key"];
     for (const element of [card, ...card.querySelectorAll("[data-jk], [data-jobkey], [data-job-key]")]) {
       for (const attr of identityAttributes) {
         const value = element.getAttribute(attr);
-        if (jobKeyPattern.test(value ?? "")) return value.toLowerCase();
+        if (value && jobKeyPattern.test(value)) return value.toLowerCase();
       }
     }
-    for (const link of card.querySelectorAll("a[href*='jk=']")) {
-      let url;
+    for (const link of card.querySelectorAll<HTMLAnchorElement>("a[href*='jk=']")) {
+      let url: URL;
       try {
         url = new URL(link.href, location.origin);
       } catch {
@@ -79,13 +100,13 @@
       }
       if (!/(^|\.)indeed\.com$/i.test(url.hostname) || !/^\/(?:viewjob|rc\/clk)\/?$/i.test(url.pathname)) continue;
       const key = url.searchParams.get("jk") ?? url.searchParams.get("vjk");
-      if (jobKeyPattern.test(key ?? "")) return key.toLowerCase();
+      if (key && jobKeyPattern.test(key)) return key.toLowerCase();
     }
   }
 
-  function readCard(button) {
+  function readCard(button: Element): { status: string | undefined; job: CardJob } | undefined {
     for (let card = button.parentElement; card && card !== document.body; card = card.parentElement) {
-      const controls = [...card.querySelectorAll(controlSelector)];
+      const controls = [...card.querySelectorAll<HTMLElement>(controlSelector)];
       if (controls.filter((element) => visible(element) && isUpdateControl(element)).length > 1) return;
       const text = lines(card);
       const badgeIndexes = text.flatMap((line, index) =>
@@ -94,7 +115,8 @@
       if (badgeIndexes.length > 1) return;
       const [badgeIndex = -1] = badgeIndexes;
       const title = normalize(
-        card.querySelector("h2, h3, h4, [role='heading'], [data-testid*='job-title'], a[href*='/viewjob']")?.innerText,
+        card.querySelector<HTMLElement>("h2, h3, h4, [role='heading'], [data-testid*='job-title'], a[href*='/viewjob']")
+          ?.innerText,
       );
       const titleIndex = title ? text.indexOf(title) : badgeIndex < 0 ? -1 : badgeIndex + 1;
       const company = text[titleIndex + 1];
@@ -115,10 +137,11 @@
     }
   }
 
-  const sameJob = (a, b) =>
+  type JobIdentity = { jobKey?: unknown; jobTitle?: unknown; companyName?: unknown };
+  const sameJob = (a: JobIdentity, b: JobIdentity) =>
     a.jobKey && b.jobKey ? a.jobKey === b.jobKey : a.jobTitle === b.jobTitle && a.companyName === b.companyName;
 
-  function readVisibleStatus(row, rows) {
+  function readVisibleStatus(row: MyJobsRow, rows: MyJobsRow[]): string | undefined {
     const title = normalize(row.jobTitle);
     const company = normalize(row.companyName);
     if (
@@ -129,8 +152,9 @@
     )
       return;
 
-    const statuses = new Set();
-    for (const element of document.querySelectorAll("h2, h3, h4, a, [role='heading'], [data-testid*='job-title']")) {
+    const statuses = new Set<string>();
+    const headings = "h2, h3, h4, a, [role='heading'], [data-testid*='job-title']";
+    for (const element of document.querySelectorAll<HTMLElement>(headings)) {
       if (normalize(element.innerText) !== title || !visible(element)) continue;
       for (let card = element.parentElement; card && card !== document.body; card = card.parentElement) {
         const text = lines(card);
@@ -146,14 +170,14 @@
     if (statuses.size === 1) return [...statuses][0];
   }
 
-  function submitStatus(job, status) {
+  function submitStatus(job: Record<string, unknown>, status: string) {
     void (async () => {
       try {
         if (!chrome.runtime?.id) return;
         const result = await chrome.runtime.sendMessage({ type: "APPLYTRACK_INDEED_STATUS", job: { ...job, status } });
         if (result?.error) console.warn("ApplyTrack Indeed status:", result.error);
       } catch (error) {
-        if (!/extension context invalidated/i.test(error?.message ?? "")) {
+        if (!/extension context invalidated/i.test((error as Error | undefined)?.message ?? "")) {
           console.warn("ApplyTrack could not send the Indeed status update.", error);
         }
       }
@@ -163,7 +187,7 @@
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin || !isMyJobsList()) return;
     if (event.data?.type === "applytrack:indeed-myjobs-updated") {
-      const row = event.data.job;
+      const row: MyJobsRow = event.data.job;
       if (
         typeof row?.jobKey !== "string" ||
         !jobKeyPattern.test(row.jobKey) ||
@@ -181,8 +205,9 @@
       return;
     }
     if (event.data?.type !== "applytrack:indeed-myjobs" || !Array.isArray(event.data.jobs)) return;
-    const rows = event.data.jobs.filter(
-      (row) => typeof row?.jobKey === "string" && jobKeyPattern.test(row.jobKey) && typeof row.status === "string",
+    const rows: MyJobsRow[] = event.data.jobs.filter(
+      (row: MyJobsRow | undefined) =>
+        typeof row?.jobKey === "string" && jobKeyPattern.test(row.jobKey) && typeof row.status === "string",
     );
     for (const row of rows) {
       const confirmed = confirmedUpdates.get(row.jobKey);
@@ -211,17 +236,18 @@
     const snapshot = listSnapshot?.pathname === location.pathname ? listSnapshot.rows : null;
     const byKey = new Map((snapshot ?? []).map((row) => [row.jobKey, row]));
     for (const [key, row] of confirmedUpdates) {
-      if (!byKey.has(key) || row.timestamp >= byKey.get(key).timestamp) byKey.set(key, row);
+      const listed = byKey.get(key);
+      if (!listed || row.timestamp >= listed.timestamp) byKey.set(key, row);
     }
     const rows = snapshot || byKey.size ? [...byKey.values()] : null;
-    const unknownCodes = new Set();
+    const unknownCodes = new Set<string>();
     let unknownStatuses = 0;
-    const jobs = (rows ?? []).flatMap((row) => {
+    const jobs: Record<string, unknown>[] = (rows ?? []).flatMap((row) => {
       const known = statusFor(row);
       const status =
         known && (row.explicitReset === true || row === confirmedUpdates.get(row.jobKey))
           ? known
-          : (readVisibleStatus(row, rows) ?? known);
+          : (readVisibleStatus(row, rows ?? []) ?? known);
       if (!status && row.status !== "APPLIED") {
         unknownStatuses++;
         if (/^[A-Z_]{1,50}$/.test(row.status)) unknownCodes.add(row.status);
@@ -236,7 +262,7 @@
       ];
     });
     if (!rows || unknownStatuses) {
-      for (const element of document.querySelectorAll(controlSelector)) {
+      for (const element of document.querySelectorAll<HTMLElement>(controlSelector)) {
         if (!visible(element) || !isUpdateControl(element)) continue;
         const row = readCard(element);
         if (row?.status && !jobs.some((job) => sameJob(job, row.job))) {
