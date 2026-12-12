@@ -61,7 +61,7 @@ try {
       ...bundleOptions,
       entryPoints: {
         dashboard: "src/ui/dashboard.tsx",
-        popup: "src/ui/popup.mjs",
+        popup: "src/ui/popup.ts",
         "capture-panel": "src/ui/capture-panel.ts",
       },
       outdir: join(staging, "ui"),
