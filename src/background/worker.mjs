@@ -26,6 +26,7 @@ import {
   writeData,
 } from "./vault-session.mjs";
 import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
+import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 import {
   emptyData,
   importExcelApplications,
@@ -40,14 +41,9 @@ import {
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
 import { readJobPage } from "../job-boards/capture.mjs";
 import { loadIndeedCaptureDetails, loadIndeedPostingDetails } from "../job-boards/indeed-posting.mjs";
-import {
-  enrichJobStreetRows,
-  jobStreetSalaryLabel,
-  loadJobStreetPostingDetails,
-} from "../job-boards/jobstreet-posting.mjs";
+import { enrichJobStreetRows, loadJobStreetPostingDetails } from "../job-boards/jobstreet-posting.mjs";
 import { acceptJobStreetRows, fetchBoardRows, fetchKalibrrPostingLocation } from "../job-boards/board-readers.mjs";
 import { findRecentGlintsApplication, findGlintsSubmittedApplication } from "../job-boards/readers.mjs";
-import { applyPlatformRows } from "../job-boards/platform-sync.mjs";
 import {
   boards,
   hasAccess,
@@ -232,44 +228,6 @@ export async function readGlintsCaptureDetails(jobId, title, company, appliedAt,
     ...(job.shouldShowSalary === false ? { salary: "" } : salary ? { salary } : {}),
     jobUrl: "https://glints.com/id/jobs/" + job.id.toLowerCase(),
   };
-}
-
-async function readIndeedDetails(key) {
-  const cached = (await chrome.storage.session.get("indeedDetails")).indeedDetails;
-  return cached ? decryptVault(key, cached) : {};
-}
-
-function fillMissingJobDetails(row, match) {
-  return match
-    ? {
-        ...row,
-        employmentType: row.employmentType || match.employmentType,
-        salary: row.salary || match.salary,
-        location: row.location || match.location,
-      }
-    : row;
-}
-
-async function savePlatformRows(record, key, data, platform, rows, trigger) {
-  if (platform === "Indeed") {
-    const details = await readIndeedDetails(key);
-    rows =
-      trigger === "capture"
-        ? fillMissingJobDetails(rows, details[postingId("Indeed", rows?.jobUrl)])
-        : {
-            ...rows,
-            jobs: rows.jobs.map((row) =>
-              fillMissingJobDetails(row, details[typeof row?.jobKey === "string" ? row.jobKey.toLowerCase() : ""]),
-            ),
-          };
-  } else if (platform === "JobStreet" && trigger === "capture") {
-    rows = { ...rows, salary: jobStreetSalaryLabel(rows.salary) };
-  }
-  const summary = applyPlatformRows(data, platform, rows, trigger);
-  if (summary.created || summary.updated) {
-    await saveData(record, key, data);
-  }
-  return summary;
 }
 
 async function fillKalibrrCaptureLocation(sender, { jobId, applicationId, sessionId }) {
