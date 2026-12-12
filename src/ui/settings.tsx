@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { PageHeader } from "@/ui/components/ui/primitives";
 import { useToast } from "@/ui/components/ui/toaster";
 import { readBackupFile } from "../vault/backup-file.ts";
@@ -6,8 +7,20 @@ import { normalizeCode, recoveryCode } from "../vault/crypto.ts";
 import { lockDurations } from "../applications/model.ts";
 import { boards } from "../job-boards/platforms.ts";
 import { readData, request } from "./data.ts";
+import type { Settings } from "../applications/types.ts";
 
-function Panel({ title, children, wide = false }) {
+/** What "preview-import" reports about a backup before it is imported. */
+type ImportPreview = {
+  revision: number;
+  applications: number;
+  totalReminders: number;
+  added: number;
+  conflicts: number;
+};
+/** What "preview-excel-import" reports, kept with the rows for the import itself. */
+type ExcelPreview = { rows: unknown[]; added: number; duplicates: number; revision?: number };
+
+function Panel({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
     <section className={"card space-y-4 p-5" + (wide ? " lg:col-span-2" : "")}>
       <h2 className="text-sm font-semibold">{title}</h2>
@@ -16,7 +29,17 @@ function Panel({ title, children, wide = false }) {
   );
 }
 
-function Password({ name, label, optional = false, minLength }) {
+function Password({
+  name,
+  label,
+  optional = false,
+  minLength,
+}: {
+  name: string;
+  label: string;
+  optional?: boolean;
+  minLength?: number;
+}) {
   const [visible, setVisible] = useState(false);
   const id = `password-${name}`;
   return (
@@ -61,13 +84,25 @@ function Password({ name, label, optional = false, minLength }) {
   );
 }
 
-function matching(fields, name) {
+function matching(fields: FormData, name: string) {
   const value = fields.get(name);
   if (value !== fields.get("confirmation")) throw new Error("The passwords do not match.");
   return value;
 }
 
-function Form({ children, title, onSubmit, danger = false, disabled = false }) {
+function Form({
+  children,
+  title,
+  onSubmit,
+  danger = false,
+  disabled = false,
+}: {
+  children: ReactNode;
+  title: string;
+  onSubmit: (fields: FormData) => Promise<unknown>;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -81,7 +116,7 @@ function Form({ children, title, onSubmit, danger = false, disabled = false }) {
         try {
           await onSubmit(fields);
         } catch (failure) {
-          setError(failure.message);
+          setError((failure as Error).message);
         } finally {
           setBusy(false);
         }
@@ -100,7 +135,7 @@ function Form({ children, title, onSubmit, danger = false, disabled = false }) {
   );
 }
 
-function downloadFile(blob, name) {
+function downloadFile(blob: Blob, name: string) {
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = href;
@@ -111,11 +146,11 @@ function downloadFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-function Backup({ lastBackupAt }) {
+function Backup({ lastBackupAt }: { lastBackupAt?: string }) {
   const [mode, setMode] = useState("");
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState<{ input: Record<string, unknown>; summary: ImportPreview } | null>(null);
   const { toast } = useToast();
-  function choose(next) {
+  function choose(next: string) {
     setPreview(null);
     setMode(next);
   }
@@ -156,8 +191,11 @@ function Backup({ lastBackupAt }) {
         <Form
           title="Preview import"
           onSubmit={async (fields) => {
-            const input = { backup: await readBackupFile(fields.get("file")), passphrase: fields.get("passphrase") };
-            setPreview({ input, summary: await request("preview-import", input) });
+            const input = {
+              backup: await readBackupFile(fields.get("file") as File | null),
+              passphrase: fields.get("passphrase"),
+            };
+            setPreview({ input, summary: await request<ImportPreview>("preview-import", input) });
           }}
         >
           <label className="block">
@@ -201,7 +239,7 @@ function Backup({ lastBackupAt }) {
 function ExcelTransfer() {
   const [importOpen, setImportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState<ExcelPreview | null>(null);
   const { toast } = useToast();
 
   async function exportExcel() {
@@ -213,7 +251,7 @@ function ExcelTransfer() {
       downloadFile(workbook, "applytrack-applications-" + new Date().toISOString().slice(0, 10) + ".xlsx");
       toast("Excel workbook prepared");
     } catch (error) {
-      toast(error.message, "error");
+      toast((error as Error).message, "error");
     } finally {
       setExporting(false);
     }
@@ -244,14 +282,14 @@ function ExcelTransfer() {
         <Form
           title="Preview Excel import"
           onSubmit={async (fields) => {
-            const file = fields.get("excelFile");
+            const file = fields.get("excelFile") as File | null;
             if (!file?.size || file.size > 10_000_000 || !/\.xlsx$/i.test(file.name)) {
               throw new Error("Choose an .xlsx workbook up to 10 MB.");
             }
             const { readApplicationsWorkbook } = await import("./spreadsheet.ts");
             const rows = await readApplicationsWorkbook(await file.arrayBuffer());
             if (!rows.length) throw new Error("The workbook has no applications to import.");
-            setPreview({ rows, ...(await request("preview-excel-import", { rows })) });
+            setPreview({ rows, ...(await request<Omit<ExcelPreview, "rows">>("preview-excel-import", { rows })) });
           }}
         >
           <label className="block">
@@ -269,7 +307,10 @@ function ExcelTransfer() {
           title="Import applications"
           disabled={!preview.added}
           onSubmit={async () => {
-            const { added } = await request("import-excel", { rows: preview.rows, revision: preview.revision });
+            const { added } = await request<{ added: number }>("import-excel", {
+              rows: preview.rows,
+              revision: preview.revision,
+            });
             setImportOpen(false);
             setPreview(null);
             toast("Imported " + added + (added === 1 ? " application" : " applications"));
@@ -291,7 +332,7 @@ function Security() {
   const { toast } = useToast();
   const [mode, setMode] = useState("");
   const [code, setCode] = useState("");
-  function choose(next) {
+  function choose(next: string) {
     const selected = mode === next ? "" : next;
     setMode(selected);
     setCode(selected === "recovery" ? recoveryCode() : "");
@@ -355,7 +396,7 @@ function Security() {
   );
 }
 
-function Board({ platform, origins, enabled }) {
+function Board({ platform, origins, enabled }: { platform: string; origins: string[]; enabled: boolean }) {
   const [granted, setGranted] = useState(false);
   const [busy, setBusy] = useState(false);
   const { toast } = useToast();
@@ -379,7 +420,7 @@ function Board({ platform, origins, enabled }) {
   }, [origins]);
 
   const capturing = granted && enabled;
-  async function change(remove) {
+  async function change(remove: boolean) {
     setBusy(true);
     try {
       if (!remove && !granted && !(await chrome.permissions.request({ origins })))
@@ -395,7 +436,7 @@ function Board({ platform, origins, enabled }) {
             : "Auto-capture enabled. Refresh the job board tab.",
       );
     } catch (error) {
-      toast(error.message, "error");
+      toast((error as Error).message, "error");
     } finally {
       setBusy(false);
     }
@@ -420,7 +461,7 @@ function Board({ platform, origins, enabled }) {
   );
 }
 
-export function LocalSettings({ settings }) {
+export function LocalSettings({ settings }: { settings: Settings }) {
   const { toast } = useToast();
   const [reset, setReset] = useState(false);
   return (
