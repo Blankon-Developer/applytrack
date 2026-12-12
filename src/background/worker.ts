@@ -2,9 +2,13 @@
 import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.ts";
 import { forgetFlow } from "./apply-flow.ts";
 import { handleVaultRequest } from "./vault-actions.ts";
+import type { VaultRequest } from "./vault-actions.ts";
 import { acceptsPageMessage } from "./message-rules.ts";
+import type { PageSender } from "./message-rules.ts";
 import { handlePageMessage } from "./page-messages.ts";
+import type { PageMessage } from "./page-messages.ts";
 import { forgetRevokedSyncs, retryBoardSync, syncBoard } from "./board-sync.ts";
+import type { SyncInput } from "./board-sync.ts";
 import { acceptJobStreetRows } from "../job-boards/history/jobstreet.ts";
 import { platformForUrl, reconcileScripts } from "../job-boards/platforms.ts";
 
@@ -44,23 +48,25 @@ chrome.notifications.onClicked.addListener((id) => {
   if (id === "applytrack-reminders") void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
 });
 // Messages from ApplyTrack's own pages. Board sync and script registration run outside the vault queue.
-function handleExtensionRequest(message, sender) {
-  if (message.action === "sync-board") return syncBoard(message.input ?? {});
+type ExtensionRequest = VaultRequest & { type: "vault-request" };
+
+function handleExtensionRequest(message: ExtensionRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
+  if (message.action === "sync-board") return syncBoard((message.input ?? {}) as SyncInput);
   if (message.action === "register-boards") return reconcileScripts();
   return serialize(() => handleVaultRequest(message, sender));
 }
 
-function isTrustedPage(sender) {
+function isTrustedPage(sender: chrome.runtime.MessageSender): boolean {
   const url = sender.url?.split(/[?#]/, 1)[0];
   return trustedPages.some((page) => chrome.runtime.getURL(page) === url);
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== "string") return;
-  const failure = (error) =>
+  const failure = (error: unknown) =>
     respond({ ok: false, error: error instanceof Error ? error.message : "The operation failed." });
   if (message.type === "vault-request" && isTrustedPage(sender)) {
-    handleExtensionRequest(message, sender).then((value) => respond({ ok: true, value }), failure);
+    handleExtensionRequest(message as ExtensionRequest, sender).then((value) => respond({ ok: true, value }), failure);
     return true;
   }
   // Everything else must come from a supported job board's top frame.
@@ -71,7 +77,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     respond({ ok: acceptJobStreetRows(sender, message.jobs) });
     return;
   }
-  if (!acceptsPageMessage(message.type, { platform, url: sender.url })) return;
-  handlePageMessage(message, sender, platform).then(respond, failure);
+  // The checks above guarantee what PageSender promises: a URL and a tab with an id.
+  const page = sender as PageSender;
+  if (!acceptsPageMessage(message.type, { platform, url: page.url })) return;
+  handlePageMessage(message as PageMessage, page, platform).then(respond, failure);
   return true;
 });
