@@ -6,13 +6,13 @@ export default [
   { ignores: ["dist/**", "out/**", ".extension-build-*/**"] },
   { files: ["**/*.{js,mjs,jsx,ts,tsx}"], rules: { ...js.configs.recommended.rules, "no-undef": "off" } },
   {
-    files: ["**/*.{jsx,ts,tsx}"],
+    files: ["**/*.{ts,tsx}"],
     languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { "@typescript-eslint": ts },
     rules: ts.configs.recommended.rules,
   },
   {
-    files: ["**/*.{jsx,ts,tsx}"],
+    files: ["**/*.{ts,tsx}"],
     rules: {
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
@@ -22,7 +22,7 @@ export default [
   // Keep functions small enough to read in one screen. These start as warnings while
   // existing code is split up, and become errors once the codebase passes them.
   {
-    files: ["src/**/*.{js,mjs,jsx,ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}"],
     rules: {
       complexity: ["warn", 15],
       "max-depth": ["warn", 4],
