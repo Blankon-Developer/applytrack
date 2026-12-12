@@ -2,7 +2,7 @@ globalThis.applyTrackIndeedSnapshot = function indeedApplicationSnapshot() {
   // Smart Apply opens a separate document. Its initial data carries the
   // posting identity even when the form and confirmation replace the UI.
   for (const script of document.scripts) {
-    const initialData = script.textContent.match(/^\s*window\._initialData\s*=\s*(\{[^\r\n]*\});\s*$/m)?.[1];
+    const initialData = script.textContent?.match(/^\s*window\._initialData\s*=\s*(\{[^\r\n]*\});\s*$/m)?.[1];
     if (!initialData) continue;
     try {
       const job = JSON.parse(initialData).jobInfo;

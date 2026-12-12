@@ -4,7 +4,9 @@
   sendIndeedDetails(event.data);
 });
 
-function sendIndeedDetails({ jobKey, employmentType, salary, location }) {
+type IndeedDetails = { jobKey: unknown; employmentType?: unknown; salary?: unknown; location?: unknown };
+
+function sendIndeedDetails({ jobKey, employmentType, salary, location }: IndeedDetails) {
   void chrome.runtime
     .sendMessage({ type: "APPLYTRACK_INDEED_DETAILS", jobKey, employmentType, salary, location })
     .catch(() => {});
@@ -14,7 +16,7 @@ document.addEventListener(
   "click",
   (event) => {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
-    const button = event.target.closest("button, a, [role='button']");
+    const button = event.target.closest<HTMLElement>("button, a, [role='button']");
     if (!button || !/^(?:apply with indeed|lamar (?:dengan|via|melalui) indeed)$/i.test(button.innerText.trim()))
       return;
 
@@ -25,7 +27,7 @@ document.addEventListener(
     const headings = "h2, h3, h4, [role='heading']";
     let panel = button.parentElement;
     while (panel && panel !== document.body) {
-      const details = [...panel.querySelectorAll(headings)].filter(
+      const details = [...panel.querySelectorAll<HTMLElement>(headings)].filter(
         (heading) =>
           heading.getClientRects().length &&
           /^(?:job details|detail pekerjaan|rincian pekerjaan)$/i.test(heading.innerText.trim()),

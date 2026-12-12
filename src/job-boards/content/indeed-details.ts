@@ -1,10 +1,25 @@
-﻿(() => {
+﻿// The parts of Indeed's viewjob GraphQL response that are read.
+type ViewJobResponse = {
+  data?: {
+    viewjob?: {
+      job?: {
+        key?: unknown;
+        compensation?: { formattedText?: unknown };
+        location?: { formatted?: { long?: unknown }; city?: unknown };
+      };
+      details?: { jobTypeAndShiftSchedule?: { jobTypes?: unknown } };
+    };
+  };
+} | null;
+
+(() => {
   const source = window.fetch;
-  function publish(json) {
-    for (const response of [json].flat()) {
+  function publish(json: unknown) {
+    for (const response of [json].flat() as ViewJobResponse[]) {
       const row = response?.data?.viewjob;
-      const key = row?.job?.key;
-      if (typeof key !== "string" || !/^[a-f0-9]{16}$/i.test(key)) continue;
+      const job = row?.job;
+      const key = job?.key;
+      if (!row || !job || typeof key !== "string" || !/^[a-f0-9]{16}$/i.test(key)) continue;
       const jobTypes = row.details?.jobTypeAndShiftSchedule?.jobTypes;
       const employmentType = Array.isArray(jobTypes)
         ? jobTypes
@@ -12,9 +27,9 @@
             .join(", ")
             .slice(0, 100)
         : "";
-      const salary =
-        typeof row.job.compensation?.formattedText === "string" ? row.job.compensation.formattedText.slice(0, 100) : "";
-      const jobLocation = row.job.location?.formatted?.long ?? row.job.location?.city;
+      const formattedPay = job.compensation?.formattedText;
+      const salary = typeof formattedPay === "string" ? formattedPay.slice(0, 100) : "";
+      const jobLocation = job.location?.formatted?.long ?? job.location?.city;
       const locationLabel = typeof jobLocation === "string" ? jobLocation.trim().slice(0, 200) : "";
       if (employmentType || salary || locationLabel)
         window.postMessage(
@@ -29,7 +44,7 @@
         );
     }
   }
-  function isDetailsRequest(input) {
+  function isDetailsRequest(input: RequestInfo | URL) {
     try {
       const url = new URL(input instanceof Request ? input.url : input, location.href);
       return (
@@ -40,23 +55,28 @@
     }
   }
 
-  window.fetch = function (input) {
-    const response = source.apply(this, arguments);
+  // The wrappers pass `arguments` through unchanged, so the page sees the native behavior.
+  window.fetch = function (this: Window, input: RequestInfo | URL) {
+    const response = source.apply(this, arguments as unknown as Parameters<typeof fetch>);
     if (isDetailsRequest(input)) {
-      void response.then((res) => res.ok && res.clone().json().then(publish)).catch(() => {});
+      void response
+        .then((res) => {
+          if (res.ok) return res.clone().json().then(publish);
+        })
+        .catch(() => {});
     }
     return response;
   };
   const originalOpen = XMLHttpRequest.prototype.open;
   const originalSend = XMLHttpRequest.prototype.send;
-  const observed = new WeakSet();
-  XMLHttpRequest.prototype.open = function (method, url) {
-    const result = originalOpen.apply(this, arguments);
+  const observed = new WeakSet<XMLHttpRequest>();
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, _method: string, url: string | URL) {
+    const result = originalOpen.apply(this, arguments as unknown as Parameters<typeof originalOpen>);
     observed.delete(this);
     if (isDetailsRequest(url)) observed.add(this);
     return result;
   };
-  XMLHttpRequest.prototype.send = function () {
+  XMLHttpRequest.prototype.send = function (this: XMLHttpRequest) {
     if (observed.has(this)) {
       this.addEventListener(
         "loadend",
@@ -71,6 +91,6 @@
         { once: true },
       );
     }
-    return originalSend.apply(this, arguments);
+    return originalSend.apply(this, arguments as unknown as Parameters<typeof originalSend>);
   };
 })();

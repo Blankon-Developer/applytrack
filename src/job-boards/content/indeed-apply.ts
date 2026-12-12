@@ -3,7 +3,8 @@
   const form = /^\/beta\/indeedapply\/form(?:\/|$)/i.test(location.pathname);
   if (!start && !form) return;
 
-  const message = (type, details) => chrome.runtime.sendMessage({ type, ...details }).catch(() => undefined);
+  const message = (type: string, details?: Record<string, unknown>) =>
+    chrome.runtime.sendMessage({ type, ...details }).catch(() => undefined);
   const initial = globalThis.applyTrackIndeedSnapshot();
   const { payload: stored } = start ? {} : ((await message("APPLYTRACK_FLOW_READ")) ?? {});
   const snapshot = initial ? { ...initial, expiresAt: Date.now() + 2 * 60 * 60_000 } : stored;
@@ -13,7 +14,9 @@
   const confirmation =
     /^(?:your application (?:has been|was) (?:successfully )?submitted(?: to .+)?|lamaran (?:anda |kamu )?(?:(?:telah|sudah) )?(?:berhasil )?(?:dikirim|terkirim)(?: ke .+)?)[.!]?$/i;
   function check() {
-    const messages = document.querySelectorAll("h1, h2, h3, [role='heading'], [role='status'], [role='alert']");
+    const messages = document.querySelectorAll<HTMLElement>(
+      "h1, h2, h3, [role='heading'], [role='status'], [role='alert']",
+    );
     if (
       ![...messages].some(
         (element) =>
