@@ -13,7 +13,7 @@ export type IndeedSnapshot = {
 
 declare global {
   // Set by indeed-snapshot.ts, used by indeed-apply.ts.
-  var applyTrackIndeedSnapshot: () => IndeedSnapshot | null;
+  var onwardIndeedSnapshot: () => IndeedSnapshot | null;
   // Set by content.ts on JobStreet, used by jobstreet.ts.
-  var applyTrackJobStreetFormDetails: () => JobPage;
+  var onwardJobStreetFormDetails: () => JobPage;
 }

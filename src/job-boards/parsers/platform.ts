@@ -4,7 +4,7 @@
  *
  * A "candidate" is one submitted application as the *platform* sees it —
  * raw statuses are kept verbatim (e.g. Glints `IN_REVIEW`, JobStreet
- * `NotSuitable`) and mapped to ApplyTrack's canonical statuses here.
+ * `NotSuitable`) and mapped to Onward's canonical statuses here.
  */
 
 import type { ApplicationStatus } from "@/applications/status";
@@ -109,7 +109,7 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
   Glints: GLINTS_STATUS_MAP,
   JobStreet: JOBSTREET_STATUS_MAP,
   LinkedIn: { APPLIED: "APPLIED", CLICKEDAPPLY: "CLICKED_APPLY" },
-  // Indeed's My Jobs already reports ApplyTrack statuses (see history/indeed.mjs).
+  // Indeed's My Jobs already reports Onward statuses (see history/indeed.mjs).
   Indeed: {},
   Kalibrr: {
     APPLICATIONCOMPLETE: "APPLIED",
@@ -120,7 +120,7 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
 };
 
 /**
- * Map a raw platform status to ApplyTrack's canonical status.
+ * Map a raw platform status to Onward's canonical status.
  * Unknown statuses stay at APPLIED — the raw status is kept in history notes.
  */
 export function mapPlatformStatus(platform: PlatformName, raw?: string | null): ApplicationStatus {

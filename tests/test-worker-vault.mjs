@@ -19,8 +19,8 @@ const application = (fields = {}) => ({
 
 test("requests are refused until the vault is set up", async () => {
   assert.deepEqual(await worker.request("status"), { configured: false, unlocked: false });
-  await assert.rejects(worker.request("read"), /Set up ApplyTrack first/);
-  await assert.rejects(worker.request("unlock", { password: PASSWORD }), /Set up ApplyTrack first/);
+  await assert.rejects(worker.request("read"), /Set up Onward first/);
+  await assert.rejects(worker.request("unlock", { password: PASSWORD }), /Set up Onward first/);
 });
 
 test("setup creates an unlocked vault and cannot run twice", async () => {
@@ -59,7 +59,7 @@ test("locking hides data until the right password is entered", async () => {
   await setUpVault(worker);
   await worker.request("lock");
   assert.deepEqual(await worker.request("status"), { configured: true, unlocked: false });
-  await assert.rejects(worker.request("read"), /Unlock ApplyTrack to continue/);
+  await assert.rejects(worker.request("read"), /Unlock Onward to continue/);
   await assert.rejects(worker.request("unlock", { password: "wrong password" }), /Incorrect password/);
   await worker.request("unlock", { password: PASSWORD });
   assert.deepEqual((await worker.request("read")).applications, []);

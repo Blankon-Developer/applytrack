@@ -33,7 +33,7 @@ const kalibrrJob = {
 
 test("a sync needs an unlocked vault, board access and the board in the tab", async () => {
   const tab = worker.addTab({ url: "https://www.kalibrr.id/my-applications" });
-  await assert.rejects(sync({ platform: "Kalibrr", tabId: tab.id }), /Unlock ApplyTrack/);
+  await assert.rejects(sync({ platform: "Kalibrr", tabId: tab.id }), /Unlock Onward/);
   await setUpVault(worker);
   await assert.rejects(sync({ platform: "Kalibrr", tabId: tab.id }), /Grant access/);
   worker.grant(boards.Kalibrr);
@@ -117,7 +117,7 @@ test("an Indeed sync looks up only postings still missing details", async () => 
   const tab = worker.addTab({ url: "https://myjobs.indeed.com/applied" });
   const job = (jobKey, jobTitle) => ({ jobKey, jobTitle, companyName: "Example", status: "APPLIED" });
   worker.chrome.tabs.messageHandler = async (_tabId, message) =>
-    message.type === "APPLYTRACK_READ_INDEED_STATUSES"
+    message.type === "ONWARD_READ_INDEED_STATUSES"
       ? { jobs: [job(complete, "Analyst"), job(missing, "Engineer")], unknownStatuses: 2 }
       : undefined;
 

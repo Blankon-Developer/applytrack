@@ -5,10 +5,10 @@
 
   const message = (type: string, details?: Record<string, unknown>) =>
     chrome.runtime.sendMessage({ type, ...details }).catch(() => undefined);
-  const initial = globalThis.applyTrackIndeedSnapshot();
-  const { payload: stored } = start ? {} : ((await message("APPLYTRACK_FLOW_READ")) ?? {});
+  const initial = globalThis.onwardIndeedSnapshot();
+  const { payload: stored } = start ? {} : ((await message("ONWARD_FLOW_READ")) ?? {});
   const snapshot = initial ? { ...initial, expiresAt: Date.now() + 2 * 60 * 60_000 } : stored;
-  if (initial || start) await message("APPLYTRACK_FLOW_WRITE", { payload: snapshot ?? null });
+  if (initial || start) await message("ONWARD_FLOW_WRITE", { payload: snapshot ?? null });
   if (!snapshot || snapshot.expiresAt <= Date.now()) return;
 
   const confirmation =
@@ -25,11 +25,11 @@
     )
       return;
     observer.disconnect();
-    void message("APPLYTRACK_CAPTURE", {
+    void message("ONWARD_CAPTURE", {
       payload: { ...snapshot, appliedAt: new Date().toISOString() },
       reason: "indeed-application-confirmed",
     }).then((reply) => {
-      if (reply?.ok || reply?.skipped) void message("APPLYTRACK_FLOW_WRITE", { payload: null });
+      if (reply?.ok || reply?.skipped) void message("ONWARD_FLOW_WRITE", { payload: null });
     });
   }
   const observer = new MutationObserver(check);

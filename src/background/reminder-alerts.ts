@@ -17,11 +17,11 @@ async function checkReminders(): Promise<void> {
   const announced = (await chrome.storage.session.get("notified"))?.notified as string[] | undefined;
   const notified = new Set(announced ?? []);
   if (due.some((item) => !notified.has(item.id))) {
-    await chrome.notifications.create("applytrack-reminders", {
+    await chrome.notifications.create("onward-reminders", {
       type: "basic",
       iconUrl: "icons/icon128.png",
-      title: "ApplyTrack reminders",
-      message: "You have a follow-up due. Open ApplyTrack to view it.",
+      title: "Onward reminders",
+      message: "You have a follow-up due. Open Onward to view it.",
     });
     await chrome.storage.session.set({ notified: due.map(({ id }) => id) });
   }

@@ -112,14 +112,14 @@ function SidebarFooter({
       <button
         type="button"
         onClick={() => void lock()}
-        title={collapsed ? "Lock ApplyTrack" : undefined}
+        title={collapsed ? "Lock Onward" : undefined}
         className={cn(
           "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-[#1C1C1C] dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100",
           collapsed && "justify-center px-2",
         )}
       >
         <LogOut className="h-[17px] w-[17px] shrink-0" />
-        {!collapsed && <span>Lock ApplyTrack</span>}
+        {!collapsed && <span>Lock Onward</span>}
       </button>
     </div>
   );
@@ -148,7 +148,7 @@ export function SidebarContent({
           AT
         </span>
         {!collapsed && (
-          <span className="text-[15px] font-bold tracking-tight text-[#1C1C1C] dark:text-white">ApplyTrack</span>
+          <span className="text-[15px] font-bold tracking-tight text-[#1C1C1C] dark:text-white">Onward</span>
         )}
       </Link>
 

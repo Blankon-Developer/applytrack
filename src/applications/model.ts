@@ -358,7 +358,7 @@ export function validateData(input: unknown, legacy = false): VaultData {
     value.applications.length > 20000 ||
     value.reminders.length > 50000
   ) {
-    throw new Error("This file does not contain a supported ApplyTrack dataset.");
+    throw new Error("This file does not contain a supported Onward dataset.");
   }
   const applications = value.applications.map((row): ApplicationRecord => {
     const history = (legacy ? row.statusHistory : row.history) as Input[];

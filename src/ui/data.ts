@@ -16,7 +16,7 @@ type Reply<T> = { ok: true; value: T } | { ok: false; error?: string };
 
 export async function request<T>(action: string, input?: unknown): Promise<T> {
   const reply: Reply<T> | undefined = await chrome.runtime.sendMessage({ type: "vault-request", action, input });
-  if (!reply?.ok) throw new Error(reply?.error ?? "ApplyTrack could not complete the request.");
+  if (!reply?.ok) throw new Error(reply?.error ?? "Onward could not complete the request.");
   return reply.value;
 }
 

@@ -6,7 +6,7 @@ export const boards = Object.fromEntries(
   Object.entries(jobBoards).map(([name, board]) => [name, board.origins]),
 ) as Record<PlatformName, string[]>;
 
-// Whether the user granted ApplyTrack access to every site of this job board.
+// Whether the user granted Onward access to every site of this job board.
 export async function hasAccess(platform: string): Promise<boolean> {
   return (
     Object.hasOwn(boards, platform) &&

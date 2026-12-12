@@ -19,20 +19,20 @@ const flowPage: Rule = ({ platform, url }) =>
 
 const rules: Record<string, Rule> = {
   // "Capture this job" and auto-capture on any supported board.
-  APPLYTRACK_CAPTURE: () => true,
+  ONWARD_CAPTURE: () => true,
   // Glints reports a submitted application or a confirmed apply modal.
-  APPLYTRACK_GLINTS_SUBMITTED: ({ platform }) => platform === "Glints",
-  APPLYTRACK_GLINTS_MODAL_CONFIRM: ({ platform }) => platform === "Glints",
+  ONWARD_GLINTS_SUBMITTED: ({ platform }) => platform === "Glints",
+  ONWARD_GLINTS_MODAL_CONFIRM: ({ platform }) => platform === "Glints",
   // A page remembers or recalls the job being applied to.
-  APPLYTRACK_FLOW_READ: flowPage,
-  APPLYTRACK_FLOW_WRITE: flowPage,
-  APPLYTRACK_KALIBRR_SUBMITTED: ({ platform }) => platform === "Kalibrr",
+  ONWARD_FLOW_READ: flowPage,
+  ONWARD_FLOW_WRITE: flowPage,
+  ONWARD_KALIBRR_SUBMITTED: ({ platform }) => platform === "Kalibrr",
   // The LinkedIn tracker confirms that a "Clicked Apply" job was applied to.
-  APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL: ({ url }) => linkedInStage(url) === "clicked_apply",
+  ONWARD_LINKEDIN_CONFIRM_EXTERNAL: ({ url }) => linkedInStage(url) === "clicked_apply",
   // Indeed My Jobs reports a status change.
-  APPLYTRACK_INDEED_STATUS: ({ url }) => indeedMyJobs.test(url),
+  ONWARD_INDEED_STATUS: ({ url }) => indeedMyJobs.test(url),
   // An Indeed posting page reports salary, type and location for later captures.
-  APPLYTRACK_INDEED_DETAILS: ({ url }) => indeedJobPage.test(url),
+  ONWARD_INDEED_DETAILS: ({ url }) => indeedJobPage.test(url),
 };
 
 export function acceptsPageMessage(type: string, page: SenderPage): boolean {

@@ -53,7 +53,7 @@ export function syncBoard(input: SyncInput): Promise<SyncResult> {
 // When reading fails and retryOnVisit is set, the sync is queued until the user opens the board again.
 async function runBoardSync({ tabId, platform, retryOnVisit }: SyncInput): Promise<SyncResult> {
   const start = await serialize(activeSession);
-  if (!start) throw new Error("Unlock ApplyTrack to sync a job board.");
+  if (!start) throw new Error("Unlock Onward to sync a job board.");
   if (tabId === undefined || !Number.isInteger(tabId) || !(await hasAccess(platform)))
     throw new Error("Grant access to this job board first.");
   await reconcileScripts();
@@ -99,8 +99,8 @@ function inSameSession<T>(start: VaultSession, task: () => Promise<T>, board?: s
     if ((await activeSession())?.id !== start.id || (board && !(await hasAccess(board)))) {
       throw new Error(
         board
-          ? "ApplyTrack locked or access changed during sync. Try again."
-          : "ApplyTrack locked during sync. Try again.",
+          ? "Onward locked or access changed during sync. Try again."
+          : "Onward locked during sync. Try again.",
       );
     }
     return task();

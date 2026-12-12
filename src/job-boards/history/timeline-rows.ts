@@ -1,5 +1,5 @@
 // Glints and JobStreet report each application's status timeline. The rows keep that timeline,
-// mapped to ApplyTrack statuses, and take the latest step as the current status.
+// mapped to Onward statuses, and take the latest step as the current status.
 import { mapPlatformStatus } from "../parsers/index.ts";
 import { date, text, type SourceRow } from "../row-values.ts";
 import type { PlatformApplicationCandidate, PlatformName } from "../parsers/platform.ts";

@@ -16,7 +16,7 @@ let database: Promise<IDBDatabase> | undefined;
 function connect(): Promise<IDBDatabase> {
   if (!database)
     database = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("applytrack-local", 1);
+      const request = indexedDB.open("onward-local", 1);
       request.onupgradeneeded = () => request.result.createObjectStore("vault");
       request.onsuccess = () => {
         const connection = request.result;

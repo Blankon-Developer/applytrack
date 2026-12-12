@@ -45,9 +45,9 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name === REMINDER_ALARM) refreshReminders();
 });
 chrome.notifications.onClicked.addListener((id) => {
-  if (id === "applytrack-reminders") void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
+  if (id === "onward-reminders") void chrome.tabs.create({ url: chrome.runtime.getURL("dashboard.html") });
 });
-// Messages from ApplyTrack's own pages. Board sync and script registration run outside the vault queue.
+// Messages from Onward's own pages. Board sync and script registration run outside the vault queue.
 type ExtensionRequest = VaultRequest & { type: "vault-request" };
 
 function handleExtensionRequest(message: ExtensionRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
@@ -73,7 +73,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   const platform = platformForUrl(sender.url);
   if (!platform || sender.frameId !== 0 || !sender.tab?.id) return;
   // JobStreet hands over its Applied Jobs list during a sync; this does not touch the vault.
-  if (message.type === "APPLYTRACK_SYNC_JOBSTREET" && platform === "JobStreet") {
+  if (message.type === "ONWARD_SYNC_JOBSTREET" && platform === "JobStreet") {
     respond({ ok: acceptJobStreetRows(sender, message.jobs) });
     return;
   }

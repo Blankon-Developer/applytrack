@@ -3,7 +3,7 @@ import type { JobPage } from "../capture.ts";
 import { platformForUrl } from "../platforms.ts";
 
 /**
- * ApplyTrack — Content Script
+ * Onward — Content Script
  *
  * Strategy:
  *  1. Snapshot job details when the user starts applying.
@@ -356,13 +356,13 @@ async function sendCaptureMessage(message: Record<string, unknown>): Promise<Cap
   } catch (error) {
     // Reloading between the check and the send can also invalidate the context.
     if (!/extension context invalidated/i.test((error as Error | undefined)?.message ?? "")) {
-      console.warn("ApplyTrack could not send the capture.", error);
+      console.warn("Onward could not send the capture.", error);
     }
   }
 }
 
 function sendCapture(payload: CapturePayload | JobPage, reason: string) {
-  return sendCaptureMessage({ type: "APPLYTRACK_CAPTURE", payload, reason });
+  return sendCaptureMessage({ type: "ONWARD_CAPTURE", payload, reason });
 }
 
 function isLinkedInClickedApplyTracker() {
@@ -465,7 +465,7 @@ function watchLinkedInTrackerConfirmation() {
         const pending = linkedInTrackerJob;
         linkedInTrackerJob = undefined;
         if (pending && pending.expiresAt > Date.now()) {
-          void sendCaptureMessage({ type: "APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL", job: pending.job });
+          void sendCaptureMessage({ type: "ONWARD_LINKEDIN_CONFIRM_EXTERNAL", job: pending.job });
         }
       } else if (selectedLinkedInJobId() && lastLinkedInClickedJob !== location.href) {
         captureClickedApply();
@@ -531,7 +531,7 @@ function linkedInSubmissionConfirmation() {
 
 const capturePlatform = platformForHost();
 
-if (capturePlatform === "JobStreet") globalThis.applyTrackJobStreetFormDetails = scrapePage;
+if (capturePlatform === "JobStreet") globalThis.onwardJobStreetFormDetails = scrapePage;
 
 if (capturePlatform === "LinkedIn") {
   watchLinkedInTrackerConfirmation();
@@ -591,10 +591,10 @@ if (capturePlatform === "LinkedIn") {
     if (
       event.source !== window ||
       event.origin !== location.origin ||
-      event.data?.type !== "applytrack:kalibrr-submitted"
+      event.data?.type !== "onward:kalibrr-submitted"
     )
       return;
-    void sendCaptureMessage({ type: "APPLYTRACK_KALIBRR_SUBMITTED", job: event.data.job });
+    void sendCaptureMessage({ type: "ONWARD_KALIBRR_SUBMITTED", job: event.data.job });
   });
 } else if (capturePlatform === "Glints") {
   const applyLabel =
@@ -646,7 +646,7 @@ if (capturePlatform === "LinkedIn") {
   function clearFlow() {
     snapshot = undefined;
     deadline = 0;
-    void flowMessage("APPLYTRACK_FLOW_WRITE", null);
+    void flowMessage("ONWARD_FLOW_WRITE", null);
   }
 
   function captureConfirmed() {
@@ -659,7 +659,7 @@ if (capturePlatform === "LinkedIn") {
     const payload = { ...snapshot, appliedAt: new Date().toISOString() };
     snapshot = undefined;
     void sendCapture(payload, "glints-application-confirmed").finally(() => {
-      if (!snapshot) void flowMessage("APPLYTRACK_FLOW_WRITE", null);
+      if (!snapshot) void flowMessage("ONWARD_FLOW_WRITE", null);
     });
   }
 
@@ -721,7 +721,7 @@ if (capturePlatform === "LinkedIn") {
       event.source !== window ||
       event.origin !== location.origin ||
       !recommendationRoute.test(location.pathname) ||
-      event.data?.type !== "applytrack:glints-submitted" ||
+      event.data?.type !== "onward:glints-submitted" ||
       typeof event.data.jobId !== "string" ||
       !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(event.data.jobId) ||
       typeof event.data.applicationId !== "string" ||
@@ -731,7 +731,7 @@ if (capturePlatform === "LinkedIn") {
     )
       return;
     void sendCaptureMessage({
-      type: "APPLYTRACK_GLINTS_SUBMITTED",
+      type: "ONWARD_GLINTS_SUBMITTED",
       jobId: event.data.jobId.toLowerCase(),
       applicationId: event.data.applicationId.toLowerCase(),
       appliedAt: event.data.appliedAt,
@@ -764,7 +764,7 @@ if (capturePlatform === "LinkedIn") {
     if (seenGlintsConfirmations.has(key)) return;
     seenGlintsConfirmations.add(key);
     void sendCaptureMessage({
-      type: "APPLYTRACK_GLINTS_MODAL_CONFIRM",
+      type: "ONWARD_GLINTS_MODAL_CONFIRM",
       jobTitle,
       companyName,
       observedAt: new Date().toISOString(),
@@ -833,7 +833,7 @@ if (capturePlatform === "LinkedIn") {
       deadline = Date.now() + FLOW_TIMEOUT_MS;
       captureSent = false;
       localSnapshot = true;
-      void flowMessage("APPLYTRACK_FLOW_WRITE", { ...snapshot, handoff: true, expiresAt: deadline });
+      void flowMessage("ONWARD_FLOW_WRITE", { ...snapshot, handoff: true, expiresAt: deadline });
       setTimeout(() => {
         if (snapshot && Date.now() >= deadline) clearFlow();
       }, FLOW_TIMEOUT_MS + 50);
@@ -842,7 +842,7 @@ if (capturePlatform === "LinkedIn") {
   );
 
   if (jobRoute.test(location.pathname) || applicationsRoute.test(location.pathname)) {
-    void flowMessage("APPLYTRACK_FLOW_READ").then((result) => {
+    void flowMessage("ONWARD_FLOW_READ").then((result) => {
       const pending = result?.payload as (GlintsFlow & { expiresAt: number }) | undefined;
       if (!pending || localSnapshot) return;
       if (!isSupportedFlowRoute(pending)) {
