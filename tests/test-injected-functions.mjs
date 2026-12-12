@@ -10,7 +10,7 @@ import { readJobPage } from "../src/job-boards/capture.ts";
 import { readLinkedInTrackerJobs } from "../src/job-boards/history/linkedin.ts";
 import { readKalibrrApplications, readKalibrrPostingLocation } from "../src/job-boards/history/kalibrr.ts";
 import { readIndeedFields } from "../src/job-boards/history/indeed-posting.ts";
-import { readGlintsCaptureDetails } from "../src/background/glints-capture.mjs";
+import { readGlintsCaptureDetails } from "../src/background/glints-capture.ts";
 
 const injected = {
   readJobPage,
