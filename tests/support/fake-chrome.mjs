@@ -81,6 +81,9 @@ export function createFakeChrome() {
       remove: async (id) => {
         tabs.delete(id);
       },
+      // Tests replace this to answer messages sent to a tab's content script.
+      messageHandler: async () => undefined,
+      sendMessage: (tabId, message, options) => chrome.tabs.messageHandler(tabId, message, options),
       onActivated: event(),
       onRemoved: event(),
       onUpdated: event(),
@@ -151,6 +154,7 @@ export function createFakeChrome() {
     chrome.storage.session.items.clear();
     chrome.storage.local.items.clear();
     chrome.scripting.handler = async () => [];
+    chrome.tabs.messageHandler = async () => undefined;
   }
 
   return {
