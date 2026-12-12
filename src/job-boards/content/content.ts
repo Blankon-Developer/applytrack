@@ -1,4 +1,5 @@
 import { readJobPage } from "../capture.ts";
+import type { JobPage } from "../capture.ts";
 import { platformForUrl } from "../platforms.ts";
 
 /**
@@ -10,6 +11,32 @@ import { platformForUrl } from "../platforms.ts";
  *  3. Send the payload to the background service worker, which writes to the local vault.
  */
 
+/** What a capture sends to the service worker. */
+type CapturePayload = {
+  jobTitle?: string;
+  companyName?: string;
+  platform: string;
+  location: string;
+  employmentType: string;
+  salary: string;
+  jobUrl: string;
+  appliedAt: string;
+  clickedApply?: boolean;
+};
+/** Job fields read from a schema.org JobPosting (JSON-LD). */
+type JsonLdJob = {
+  jobTitle: string;
+  companyName: string;
+  location: string;
+  employmentType: string;
+  salary: string;
+  description: string;
+};
+type SalaryValue = { value?: unknown; currency?: unknown; minValue?: unknown; maxValue?: unknown; unitText?: unknown };
+type NamedJob = { jobTitle?: string; companyName?: string };
+type TrackerJob = { id: string; jobTitle: string; companyName: string };
+type CaptureReply = { ok?: boolean; skipped?: boolean; payload?: unknown } | undefined;
+
 // The job board of this page. Content scripts are only registered on job board sites.
 function platformForHost() {
   return platformForUrl(location.href) ?? "Others";
@@ -17,7 +44,7 @@ function platformForHost() {
 
 /* ------------------------------- scraping ------------------------------- */
 
-function firstText(selectors) {
+function firstText(selectors: string[]) {
   for (const sel of selectors) {
     const el = document.querySelector(sel);
     if (el && el.textContent && el.textContent.trim()) {
@@ -28,9 +55,9 @@ function firstText(selectors) {
 }
 
 /** Parse schema.org baseSalary (single value or min–max range) to text. */
-function jsonLdSalary(node) {
+function jsonLdSalary(node: { baseSalary?: { currency?: unknown; value?: SalaryValue } }) {
   const bs = node.baseSalary;
-  const v = bs?.value ?? {};
+  const v: SalaryValue = bs?.value ?? {};
   const currency = bs?.currency || v.currency || "";
   if (v.value != null) {
     return `${v.value}${currency ? ` ${currency}` : ""}`.trim();
@@ -44,7 +71,7 @@ function jsonLdSalary(node) {
 }
 
 /** Standalone employment-type words (EN/ID) → canonical label. */
-const EMPLOYMENT_TYPE_WORDS = {
+const EMPLOYMENT_TYPE_WORDS: Partial<Record<string, string>> = {
   "full-time": "Full-time",
   "full time": "Full-time",
   "penuh waktu": "Full-time",
@@ -90,11 +117,11 @@ function findSalaryText() {
   return m ? m[0].trim() : "";
 }
 
-function fromJsonLd() {
+function fromJsonLd(): JsonLdJob | null {
   const scripts = document.querySelectorAll('script[type="application/ld+json"]');
   for (const s of scripts) {
     try {
-      const data = JSON.parse(s.textContent);
+      const data = JSON.parse(s.textContent as string);
       const list = (Array.isArray(data) ? data : [data]).flatMap((node) => [
         node,
         ...(Array.isArray(node?.["@graph"]) ? node["@graph"] : []),
@@ -109,11 +136,14 @@ function fromJsonLd() {
             location:
               [node.jobLocation]
                 .flat()
-                .map((place) => {
-                  const address = place?.address;
+                .map((place: { address?: unknown } | null) => {
+                  const address = place?.address as
+                    | { addressLocality?: unknown; addressRegion?: unknown; addressCountry?: { name?: unknown } }
+                    | string
+                    | undefined;
                   if (typeof address === "string") return address.trim();
                   const parts = [address?.addressLocality, address?.addressRegion]
-                    .filter((value) => typeof value === "string" && value.trim())
+                    .filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
                     .map((value) => value.trim());
                   const country = address?.addressCountry?.name ?? address?.addressCountry;
                   return [...new Set(parts)].join(", ") || (typeof country === "string" ? country.trim() : "");
@@ -133,7 +163,7 @@ function fromJsonLd() {
   return null;
 }
 
-function companyNearJobTitle(selector, companyLink) {
+function companyNearJobTitle(selector: string, companyLink: string) {
   const heading = document.querySelector(selector) ?? document.querySelector("h1");
   const header = heading?.closest(
     [
@@ -146,19 +176,19 @@ function companyNearJobTitle(selector, companyLink) {
   );
   if (!header) return "";
   const names = new Set(
-    [...header.querySelectorAll(companyLink)]
+    [...header.querySelectorAll<HTMLElement>(companyLink)]
       .map((link) => (link.innerText ?? "").trim().replace(/\s+/g, " "))
       .filter(Boolean),
   );
   return names.size === 1 ? [...names][0] : "";
 }
 
-function linkedInDetailsNearApply(button) {
+function linkedInDetailsNearApply(button: Element): NamedJob {
   for (let node = button.parentElement, depth = 0; node && depth < 7; node = node.parentElement, depth++) {
-    const headings = node.querySelectorAll("h1, h2, [role='heading']");
+    const headings = node.querySelectorAll<HTMLElement>("h1, h2, [role='heading']");
     if (!headings.length) continue;
     if (headings.length > 1) return {};
-    const links = node.querySelectorAll("a[href*='/company/'], a[href*='/showcase/']");
+    const links = node.querySelectorAll<HTMLElement>("a[href*='/company/'], a[href*='/showcase/']");
     const names = new Set([...links].map((link) => link.innerText?.trim()).filter(Boolean));
     if (names.size > 1) return {};
     if (names.size === 1)
@@ -170,28 +200,28 @@ function linkedInDetailsNearApply(button) {
   return {};
 }
 
-function selectedLinkedInJobId() {
+function selectedLinkedInJobId(): string | undefined {
   if (!/^\/jobs\//i.test(location.pathname)) return;
   const id =
     location.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1] ??
     new URLSearchParams(location.search).get("currentJobId");
-  return /^\d{1,24}$/.test(id ?? "") ? id : undefined;
+  return id && /^\d{1,24}$/.test(id) ? id : undefined;
 }
 
-function linkedInSelectedCard(id) {
+function linkedInSelectedCard(id: string | undefined): NamedJob {
   if (!id) return {};
   const card = document.querySelector(`[data-job-id="${id}"], [data-occludable-job-id="${id}"]`);
   if (!card) return {};
-  const title = card.querySelector(".job-card-list__title, a[href*='/jobs/view/']");
-  const company = card.querySelector(
+  const title = card.querySelector<HTMLElement>(".job-card-list__title, a[href*='/jobs/view/']");
+  const company = card.querySelector<HTMLElement>(
     ".job-card-container__primary-description, .artdeco-entity-lockup__subtitle, [data-testid='company-name']",
   );
   return { jobTitle: title?.innerText?.trim(), companyName: company?.innerText?.trim() };
 }
 
-function scrapePage() {
+function scrapePage(): CapturePayload {
   const platform = platformForHost();
-  const jsonLd = fromJsonLd() ?? {};
+  const jsonLd: Partial<JsonLdJob> = fromJsonLd() ?? {};
 
   let jobTitle = jsonLd.jobTitle;
   let companyName = jsonLd.companyName;
@@ -243,7 +273,7 @@ function scrapePage() {
   jobTitle ||= platform === "LinkedIn" ? "" : document.title.split(/[|\-–]/)[0].trim();
   const canonical = linkedInId
     ? `https://www.linkedin.com/jobs/view/${linkedInId}`
-    : (document.querySelector('link[rel="canonical"]')?.href ?? location.href);
+    : (document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? location.href);
 
   return {
     jobTitle,
@@ -296,11 +326,11 @@ let lastCapture = 0;
 let flowActive = false;
 let captured = false;
 let flowDeadline = 0;
-let pendingPayload = null;
+let pendingPayload: CapturePayload | null = null;
 let linkedinSubmitPending = false;
 let linkedinSuccessWasVisible = false;
 
-function labelOf(el) {
+function labelOf(el: HTMLElement | null) {
   if (!el) return "";
   return [el.getAttribute?.("aria-label"), el.getAttribute?.("title"), el.getAttribute?.("data-testid"), el.innerText]
     .filter(Boolean)
@@ -318,20 +348,20 @@ function startFlow() {
   linkedinSubmitPending = false;
 }
 
-async function sendCaptureMessage(message) {
+async function sendCaptureMessage(message: Record<string, unknown>): Promise<CaptureReply> {
   try {
     // A tab opened before an extension reload can still run this script.
     if (!chrome.runtime?.id) return;
     return await chrome.runtime.sendMessage(message);
   } catch (error) {
     // Reloading between the check and the send can also invalidate the context.
-    if (!/extension context invalidated/i.test(error?.message ?? "")) {
+    if (!/extension context invalidated/i.test((error as Error | undefined)?.message ?? "")) {
       console.warn("ApplyTrack could not send the capture.", error);
     }
   }
 }
 
-function sendCapture(payload, reason) {
+function sendCapture(payload: CapturePayload | JobPage, reason: string) {
   return sendCaptureMessage({ type: "APPLYTRACK_CAPTURE", payload, reason });
 }
 
@@ -342,18 +372,19 @@ function isLinkedInClickedApplyTracker() {
   );
 }
 
-let linkedInTrackerJob;
-let lastLinkedInClickedJob;
+let linkedInTrackerJob: { job: TrackerJob; expiresAt: number } | undefined;
+let lastLinkedInClickedJob: string | undefined;
 
-function isLinkedInTrackerConfirmation(button) {
+// The job a LinkedIn tracker "Yes, I applied" answer confirms; false or undefined when it confirms none.
+function isLinkedInTrackerConfirmation(button: HTMLElement): TrackerJob | false | undefined {
   const labels = [button.innerText, button.getAttribute("aria-label")];
   if (!labels.some((value) => /^(?:ya|yes|sudah)$/i.test(value?.trim() ?? ""))) return false;
   for (let node = button.parentElement; node && node !== document.body; node = node.parentElement) {
     const text = (node.innerText ?? "").trim().replace(/\s+/g, " ");
     if (text.length > 700) return false;
     if (!LINKEDIN_TRACKER_QUESTION_RE.test(text)) continue;
-    const links = new Map();
-    for (const link of node.querySelectorAll("a[href*='/jobs/view/']")) {
+    const links = new Map<string, HTMLAnchorElement>();
+    for (const link of node.querySelectorAll<HTMLAnchorElement>("a[href*='/jobs/view/']")) {
       const url = new URL(link.href);
       if (!/(^|\.)linkedin\.com$/i.test(url.hostname)) continue;
       const id = url.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1];
@@ -362,7 +393,8 @@ function isLinkedInTrackerConfirmation(button) {
     if (links.size > 1) return;
     if (!links.size) continue;
     const [[id, link]] = links;
-    const cleanTitle = (value) => value.replace(/\s*\((?:pekerjaan terverifikasi|verified job)\)\s*$/i, "").trim();
+    const cleanTitle = (value: string) =>
+      value.replace(/\s*\((?:pekerjaan terverifikasi|verified job)\)\s*$/i, "").trim();
     const jobTitle = cleanTitle((link.innerText ?? "").split(/\r?\n/)[0]);
     const lines = (node.innerText ?? "")
       .split(/\r?\n/)
@@ -384,7 +416,7 @@ function isLinkedInTrackerConfirmation(button) {
   return false;
 }
 
-function isLinkedInExternalApply(button, label) {
+function isLinkedInExternalApply(button: HTMLElement, label: string) {
   if (LINKEDIN_EASY_APPLY_RE.test(label)) return false;
   const labels = [button.innerText, button.getAttribute("aria-label"), button.getAttribute("title")];
   return (
@@ -410,7 +442,7 @@ function watchLinkedInTrackerConfirmation() {
     const pattern = promotesApplication
       ? /\b(?:dipindahkan ke\s+["“]?dilamar|moved to\s+["“]?applied)\b/i
       : /(?:dipindahkan ke.{0,100}\bdiklik lamar\b|moved to.{0,100}\bclicked apply\b)/i;
-    const notices = document.querySelectorAll(
+    const notices = document.querySelectorAll<HTMLElement>(
       "a[href*='jobs-tracker'], [role='alert'], [role='status'], [aria-live], button, [role='link']",
     );
     const current = [...notices].some((notice) => {
@@ -420,7 +452,7 @@ function watchLinkedInTrackerConfirmation() {
       )
         return false;
       if (!notice.getClientRects().length) return false;
-      for (let node = notice, depth = 0; node && depth < 5; node = node.parentElement, depth++) {
+      for (let node: HTMLElement | null = notice, depth = 0; node && depth < 5; node = node.parentElement, depth++) {
         const text = (node.innerText ?? "").trim().replace(/\s+/g, " ");
         if (text.length > 160) break;
         if (pattern.test(text)) return true;
@@ -432,7 +464,7 @@ function watchLinkedInTrackerConfirmation() {
       if (promotesApplication) {
         const pending = linkedInTrackerJob;
         linkedInTrackerJob = undefined;
-        if (pending?.expiresAt > Date.now()) {
+        if (pending && pending.expiresAt > Date.now()) {
           void sendCaptureMessage({ type: "APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL", job: pending.job });
         }
       } else if (selectedLinkedInJobId() && lastLinkedInClickedJob !== location.href) {
@@ -450,7 +482,7 @@ function watchLinkedInTrackerConfirmation() {
 }
 
 /** Phase 2: completion detected — send the (snapshotted) application. */
-function capture(reason, delay = 2500) {
+function capture(reason: string, delay = 2500) {
   const now = Date.now();
   if (capturePlatform !== "LinkedIn" && now - lastCapture < 30_000) return;
   lastCapture = now;
@@ -469,7 +501,7 @@ function capture(reason, delay = 2500) {
 /** LinkedIn's regular Apply button often leaves LinkedIn for an employer site.
  * Record that event as a click; it does not prove the application was sent.
  */
-function captureClickedApply(button) {
+function captureClickedApply(button?: HTMLElement) {
   flowActive = false;
   pendingPayload = null;
   const payload = scrapePage();
@@ -503,11 +535,11 @@ if (capturePlatform === "JobStreet") globalThis.applyTrackJobStreetFormDetails =
 
 if (capturePlatform === "LinkedIn") {
   watchLinkedInTrackerConfirmation();
-  function onLinkedInClick(event) {
+  function onLinkedInClick(event: MouseEvent) {
     if (!event.isTrusted) return;
     if (event.type === "auxclick" && event.button !== 1) return;
     const target = event.target instanceof Element ? event.target : null;
-    const button = target?.closest("button, a, [role='button'], input[type='submit']");
+    const button = target?.closest<HTMLElement>("button, a, [role='button'], input[type='submit']");
     if (!button) return;
     if (isLinkedInClickedApplyTracker()) {
       const job = event.type !== "auxclick" && isLinkedInTrackerConfirmation(button);
@@ -547,8 +579,9 @@ if (capturePlatform === "LinkedIn") {
     if (!linkedinSubmitPending) return;
     const confirmation = linkedInSubmissionConfirmation();
     if (confirmation && !linkedinSuccessWasVisible) {
-      if (confirmation.companyName) pendingPayload.companyName = confirmation.companyName;
-      pendingPayload.appliedAt = new Date().toISOString();
+      const payload = pendingPayload!; // startFlow() set it when the flow became active
+      if (confirmation.companyName) payload.companyName = confirmation.companyName;
+      payload.appliedAt = new Date().toISOString();
       capture("linkedin-application-confirmed", 0);
     }
     linkedinSuccessWasVisible = Boolean(confirmation);
@@ -573,18 +606,20 @@ if (capturePlatform === "LinkedIn") {
     /^kamu sudah melamar pekerjaan ini\.?\s*silakan cek aplikasi untuk (?:memantau|pantau) statusnya\.?(?:\s*cek lamaran saya untuk melacak status lamaran kamu\.?)?$/iu;
   const confirmationElements =
     'p, [role="dialog"], [role="status"], [role="alert"], [aria-live], h1, h2, h3, h4, h5, h6';
-  let snapshot;
+  // The job being applied to, kept as this tab's apply flow until a confirmation shows.
+  type GlintsFlow = (CapturePayload | JobPage) & { expiresAt?: number };
+  let snapshot: GlintsFlow | undefined;
   let deadline = 0;
   let captureSent = false;
   let localSnapshot = false;
 
-  const flowMessage = (type, payload) => sendCaptureMessage({ type, payload });
+  const flowMessage = (type: string, payload?: unknown) => sendCaptureMessage({ type, payload });
   const applicationsRoute = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}user\/applications(?:\/|$)/i;
   const jobRoute = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs(?:\/|$)/i;
   const recommendationRoute = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs\/recommended(?:\/|$)/i;
-  const jobId = (url) => {
+  const jobId = (url: unknown) => {
     try {
-      return new URL(url).pathname
+      return new URL(url as string).pathname
         .match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]
         ?.toLowerCase();
     } catch {
@@ -592,7 +627,7 @@ if (capturePlatform === "LinkedIn") {
     }
   };
 
-  function isSupportedFlowRoute(payload) {
+  function isSupportedFlowRoute(payload: GlintsFlow | undefined) {
     if (!payload?.jobUrl || (!jobRoute.test(location.pathname) && !applicationsRoute.test(location.pathname)))
       return false;
     if (applicationsRoute.test(location.pathname)) return true;
@@ -628,13 +663,13 @@ if (capturePlatform === "LinkedIn") {
     });
   }
 
-  function inspectConfirmation(node) {
+  function inspectConfirmation(node: Node) {
     // On recommendations Glints can show a success card while the carousel
     // has already selected another job. The response observer below supplies
     // the submitted job identity for this route.
     if (recommendationRoute.test(location.pathname)) return false;
     for (
-      let element = node instanceof Element ? node : node.parentElement, depth = 0;
+      let element = (node instanceof Element ? node : node.parentElement) as HTMLElement | null, depth = 0;
       element && element !== document.body && depth < 4;
       element = element.parentElement, depth++
     ) {
@@ -667,7 +702,8 @@ if (capturePlatform === "LinkedIn") {
       if (
         type !== "childList" &&
         (inspectConfirmation(target) ||
-          (type === "attributes" && [...target.querySelectorAll(confirmationElements)].some(inspectConfirmation)))
+          (type === "attributes" &&
+            [...(target as Element).querySelectorAll(confirmationElements)].some(inspectConfirmation)))
       )
         return;
     }
@@ -702,7 +738,7 @@ if (capturePlatform === "LinkedIn") {
     });
   });
 
-  function readGlintsSuccess(node) {
+  function readGlintsSuccess(node: HTMLElement) {
     if (
       !recommendationRoute.test(location.pathname) ||
       !node.getClientRects().length ||
@@ -712,7 +748,7 @@ if (capturePlatform === "LinkedIn") {
       return;
     const text = (node.innerText ?? "").trim().replace(/\s+/g, " ");
     if (!/^selamat,\s*lamaran (?:kamu|anda) sebagai .+ berhasil terkirim[.!]?$/iu.test(text)) return;
-    const names = [...node.querySelectorAll("strong, b")]
+    const names = [...node.querySelectorAll<HTMLElement>("strong, b")]
       .map((part) => part.innerText.trim().replace(/\s+/g, " "))
       .filter(Boolean);
     if (names.length < 2) return;
@@ -735,9 +771,9 @@ if (capturePlatform === "LinkedIn") {
     });
   }
 
-  const seenGlintsConfirmations = new Set();
+  const seenGlintsConfirmations = new Set<string>();
 
-  function normalizeConfirmation(value) {
+  function normalizeConfirmation(value: string) {
     return value
       .trim()
       .replace(/\s+/g, " ")
@@ -756,7 +792,7 @@ if (capturePlatform === "LinkedIn") {
         ];
         for (const root of roots) {
           for (
-            let candidate = root, depth = 0;
+            let candidate = root as HTMLElement | null, depth = 0;
             candidate && candidate !== document.body && depth < 5;
             candidate = candidate.parentElement, depth++
           ) {
@@ -782,10 +818,10 @@ if (capturePlatform === "LinkedIn") {
     "click",
     (event) => {
       if (!event.isTrusted || !(event.target instanceof Element)) return;
-      const control = event.target.closest("button, a, [role='button'], input[type='submit']");
+      const control = event.target.closest<HTMLElement>("button, a, [role='button'], input[type='submit']");
       if (
         !control ||
-        ![control.innerText, control.getAttribute("aria-label"), control.value].some((label) =>
+        ![control.innerText, control.getAttribute("aria-label"), (control as HTMLInputElement).value].some((label) =>
           applyLabel.test(label?.trim().replace(/\s+/g, " ") ?? ""),
         )
       )
@@ -807,7 +843,7 @@ if (capturePlatform === "LinkedIn") {
 
   if (jobRoute.test(location.pathname) || applicationsRoute.test(location.pathname)) {
     void flowMessage("APPLYTRACK_FLOW_READ").then((result) => {
-      const pending = result?.payload;
+      const pending = result?.payload as (GlintsFlow & { expiresAt: number }) | undefined;
       if (!pending || localSnapshot) return;
       if (!isSupportedFlowRoute(pending)) {
         clearFlow();
