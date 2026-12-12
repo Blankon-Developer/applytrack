@@ -7,8 +7,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import ts from "typescript";
 import { readJobPage } from "../src/job-boards/capture.mjs";
-import { readKalibrrApplications, readLinkedInTrackerJobs } from "../src/job-boards/readers.mjs";
-import { readKalibrrPostingLocation } from "../src/job-boards/board-readers.mjs";
+import { readLinkedInTrackerJobs } from "../src/job-boards/readers.mjs";
+import { readKalibrrApplications, readKalibrrPostingLocation } from "../src/job-boards/history/kalibrr.mjs";
 import { readIndeedFields } from "../src/job-boards/indeed-posting.mjs";
 import { readGlintsCaptureDetails } from "../src/background/glints-capture.mjs";
 

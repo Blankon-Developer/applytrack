@@ -5,7 +5,7 @@ import { emptyData, saveApplication, validateData } from "../src/applications/mo
 import { platformForUrl } from "../src/job-boards/platforms.mjs";
 import { fetchBoardRows } from "../src/job-boards/board-readers.mjs";
 import { loadIndeedPostingDetails } from "../src/job-boards/indeed-posting.mjs";
-import { readKalibrrApplications } from "../src/job-boards/readers.mjs";
+import { readKalibrrApplications } from "../src/job-boards/history/kalibrr.mjs";
 import { aggregateGlintsPayloads } from "../src/job-boards/parsers/glints-client.ts";
 
 const day = "2026-11-15T00:00:00.000Z";

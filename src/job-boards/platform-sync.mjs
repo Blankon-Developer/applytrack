@@ -1,34 +1,14 @@
 ﻿import { aggregateGlintsPayloads, mapPlatformStatus, normalizeAppliedJobNode } from "./parsers/index.ts";
 import { findDuplicate, statuses } from "../applications/model.mjs";
 import { platformForUrl, postingId } from "./platforms.mjs";
+import { date, text } from "./row-values.mjs";
+import { kalibrrRows } from "./history/kalibrr.mjs";
 
 export { aggregateGlintsPayloads };
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);
 const terminal = new Set(["OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
 const indeedStatuses = new Set(["APPLIED", "INTERVIEW", "OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
-const text = (value, limit = 200) => (typeof value === "string" ? value.trim().slice(0, limit) : "");
-const date = (value) => {
-  if (!["string", "number"].includes(typeof value) && !(value instanceof Date)) return undefined;
-  const parsed = new Date(value);
-  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : undefined;
-};
-
-function kalibrrSalary(job) {
-  if (job.salaryShown !== true || !/^[A-Z]{3}$/.test(job.salaryCurrency)) return "";
-  const values = [job.baseSalary, job.maximumSalary].filter((value) => Number.isFinite(value) && value > 0);
-  if (!values.length) return "";
-  const format = new Intl.NumberFormat(job.salaryCurrency === "IDR" ? "id-ID" : "en", {
-    style: "currency",
-    currency: job.salaryCurrency,
-    maximumFractionDigits: 2,
-  });
-  const range = [...new Set(values)]
-    .sort((a, b) => a - b)
-    .map((value) => format.format(value))
-    .join(" – ");
-  return range + (job.salaryInterval ? " / " + text(job.salaryInterval, 30) : "");
-}
 
 function cleanCandidate(platform, row, now) {
   const jobUrl = text(row?.jobUrl, 2000);
@@ -124,40 +104,7 @@ export function sourceRows(platform, payload, trigger) {
       ];
     });
   }
-  if (platform === "Kalibrr") {
-    return payload.jobs.flatMap((job) => {
-      const validSegment = (value) =>
-        typeof value === "string" && value.length <= 200 && /^[^/\\]+$/.test(value) && ![".", ".."].includes(value);
-      if (
-        !/^\d{1,24}$/.test(job?.id ?? "") ||
-        !validSegment(job.companyCode) ||
-        !validSegment(job.slug) ||
-        !date(job.appliedAt)
-      )
-        return [];
-      return [
-        {
-          jobTitle: job.jobTitle,
-          companyName: job.companyName,
-          location: job.location,
-          externalId: String(job.id),
-          appliedAt: job.appliedAt,
-          jobUrl:
-            "https://www.kalibrr.id/c/" +
-            encodeURIComponent(job.companyCode) +
-            "/jobs/" +
-            job.id +
-            "/" +
-            encodeURIComponent(job.slug),
-          jobClosed: typeof job.jobClosed === "boolean" ? job.jobClosed : undefined,
-          jobClosedAt: date(job.jobClosedAt),
-          employmentType: job.tenure,
-          salary: kalibrrSalary(job),
-          status: mapPlatformStatus(platform, text(job.platformStatus, 100)),
-        },
-      ];
-    });
-  }
+  if (platform === "Kalibrr") return kalibrrRows(payload);
   if (platform === "Indeed")
     return payload.jobs.flatMap((job) => {
       if (!indeedStatuses.has(job?.status)) return [];

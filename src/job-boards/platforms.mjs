@@ -1,9 +1,12 @@
-﻿export const boards = {
+﻿import { jobBoards } from "./boards/index.mjs";
+import { contentScript as script } from "./boards/content-script.mjs";
+
+export const boards = {
   Glints: ["https://*.glints.com/*"],
   JobStreet: ["https://id.jobstreet.com/*"],
   LinkedIn: ["https://*.linkedin.com/*"],
   Indeed: ["https://*.indeed.com/*"],
-  Kalibrr: ["https://*.kalibrr.com/*", "https://*.kalibrr.id/*"],
+  Kalibrr: jobBoards.Kalibrr.origins,
 };
 
 // Whether the user granted ApplyTrack access to every site of this job board.
@@ -34,6 +37,7 @@ export function platformForUrl(value) {
 export function postingId(platform, value) {
   if (!value || platformForUrl(value) !== platform) return "";
   const url = new URL(value);
+  if (Object.hasOwn(jobBoards, platform)) return jobBoards[platform].postingId(url);
   switch (platform) {
     case "Glints":
       return url.pathname.match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]?.toLowerCase() ?? "";
@@ -48,8 +52,6 @@ export function postingId(platform, value) {
       const key = url.searchParams.get("jk") ?? url.searchParams.get("vjk") ?? "";
       return /^[a-f0-9]{16}$/i.test(key) ? key.toLowerCase() : "";
     }
-    case "Kalibrr":
-      return url.pathname.match(/\/jobs\/(\d{1,24})(?:\/|$)/)?.[1] ?? "";
     default:
       return "";
   }
@@ -66,13 +68,6 @@ export const jobStreetApplied = /^https:\/\/id\.jobstreet\.com\/(?:id\/)?my-acti
 export const indeedMyJobs = /^https:\/\/myjobs\.indeed\.com\/(?:applied|interviews|archived)\/?(?:[?#]|$)/;
 
 const matchingIndeed = ["https://myjobs.indeed.com/*"];
-const script = (name, matches, files, world = "ISOLATED", runAt = "document_start") => ({
-  id: "applytrack-" + name,
-  matches,
-  js: files,
-  world,
-  runAt,
-});
 const scripts = {
   Glints: [
     script("glints", boards.Glints, ["adapters/content.js"], "ISOLATED", "document_idle"),
@@ -105,10 +100,7 @@ const scripts = {
     script("indeed-myjobs", matchingIndeed, ["adapters/indeed-myjobs.js"]),
     script("indeed-myjobs-page", matchingIndeed, ["adapters/indeed-myjobs-page.js"], "MAIN"),
   ],
-  Kalibrr: [
-    script("kalibrr", boards.Kalibrr, ["adapters/content.js"], "ISOLATED", "document_idle"),
-    script("kalibrr-page", boards.Kalibrr, ["adapters/kalibrr-page.js"], "MAIN"),
-  ],
+  Kalibrr: jobBoards.Kalibrr.contentScripts,
 };
 
 let registration = Promise.resolve();

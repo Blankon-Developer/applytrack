@@ -1,41 +1,11 @@
-﻿import { pullGlintsPayloads, readKalibrrApplications, readLinkedInTrackerJobs } from "./readers.mjs";
+﻿import { pullGlintsPayloads, readLinkedInTrackerJobs } from "./readers.mjs";
+import { scriptResult } from "./history/page-script.mjs";
+import { readKalibrrHistory } from "./history/kalibrr.mjs";
 import { indeedMyJobs, jobStreetApplied, linkedInStage, platformForUrl } from "./platforms.mjs";
 
 const jobStreetUrl = "https://id.jobstreet.com/id/my-activity/applied-jobs";
 const jobStreetRequests = new Map();
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-async function scriptResult(tab, func, args = []) {
-  const [entry] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    world: "MAIN",
-    func,
-    args,
-  });
-  return entry?.result;
-}
-
-// Injected into a Kalibrr tab, so it must not use anything outside its own body.
-export async function readKalibrrPostingLocation(expectedOrigin, jobId) {
-  if (location.origin !== expectedOrigin || !/^\d{1,24}$/.test(jobId)) return "";
-  const response = await fetch("/kjp/jobs/" + jobId, {
-    credentials: "same-origin",
-    redirect: "error",
-    signal: AbortSignal.timeout(4_000),
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) return "";
-  const job = await response.json();
-  if (String(job?.id) !== jobId) return "";
-  const address = [job.google_location?.formatted_address, job.google_location?.raw_string].find(
-    (value) => typeof value === "string" && value.trim(),
-  );
-  return address?.trim().slice(0, 200) ?? "";
-}
-
-export async function fetchKalibrrPostingLocation(tab, origin, id) {
-  return scriptResult(tab, readKalibrrPostingLocation, [origin, id]).catch(() => "");
-}
 
 async function readLinkedIn(tab) {
   const stage = linkedInStage(tab.url) ?? "applied";
@@ -153,11 +123,8 @@ export async function fetchBoardRows(tab, platform, glintsKnownLocationIds) {
       return readLinkedIn(tab);
     case "Indeed":
       return readIndeed(tab);
-    case "Kalibrr": {
-      const result = await scriptResult(tab, readKalibrrApplications, [true]);
-      if (!Array.isArray(result?.jobs)) throw new Error(result?.error ?? "Could not read applications from Kalibrr.");
-      return result;
-    }
+    case "Kalibrr":
+      return readKalibrrHistory(tab);
     default:
       throw new Error("Open a supported job board.");
   }
