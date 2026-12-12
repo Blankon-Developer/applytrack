@@ -1,19 +1,47 @@
-﻿export function readJobPage() {
-  const compact = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
-  const meta = (name) => compact(document.querySelector('meta[property="' + name + '"]')?.content);
-  let scope = document;
-  const text = (selector) => compact(scope.querySelector(selector)?.textContent);
+﻿/** The job details read from the page in a tab, before the capture panel shows them. */
+export type JobPage = {
+  jobTitle?: string;
+  companyName?: string;
+  location?: string;
+  platform?: string;
+  employmentType?: string;
+  salary?: string;
+  jobUrl?: string;
+};
 
-  function findPosting(nodes) {
+// The parts of a schema.org JobPosting (JSON-LD) that are read. Every value comes from the page.
+type Named = { name?: unknown }; // or a plain name
+type Place = { address?: string | { addressLocality?: unknown; addressRegion?: unknown; addressCountry?: Named } };
+type Pay = { value?: unknown; minValue?: unknown; maxValue?: unknown; unitText?: unknown }; // or a bare number
+type JobPostingLd = {
+  title?: unknown;
+  hiringOrganization?: Named;
+  jobLocation?: Place | Place[];
+  jobLocationType?: unknown;
+  employmentType?: unknown;
+  baseSalary?: { currency?: unknown; value?: Pay };
+};
+type GlintsCard = { id: string; link: HTMLAnchorElement; card: Element; title: string };
+
+// Injected into the active tab, so everything it uses stays inside the function.
+export function readJobPage(): JobPage {
+  const compact = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+  const meta = (name: string) =>
+    compact(document.querySelector<HTMLMetaElement>('meta[property="' + name + '"]')?.content);
+  let scope: ParentNode = document;
+  const text = (selector: string) => compact(scope.querySelector(selector)?.textContent);
+
+  function findPosting(nodes: unknown[]): JobPostingLd | undefined {
     for (const node of nodes) {
       if (!node || typeof node !== "object") continue;
       if (Array.isArray(node)) {
         const found = findPosting(node);
         if (found) return found;
       } else {
-        if ([node["@type"]].flat().includes("JobPosting")) return node;
-        if (Array.isArray(node["@graph"])) {
-          const found = findPosting(node["@graph"]);
+        const entry = node as Record<string, unknown>;
+        if ([entry["@type"]].flat().includes("JobPosting")) return entry;
+        if (Array.isArray(entry["@graph"])) {
+          const found = findPosting(entry["@graph"]);
           if (found) return found;
         }
       }
@@ -21,10 +49,10 @@
     return undefined;
   }
 
-  let posting;
+  let posting: JobPostingLd | undefined;
   for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
     try {
-      posting = findPosting([JSON.parse(script.textContent)]);
+      posting = findPosting([JSON.parse(script.textContent as string)]);
       if (posting) break;
     } catch {
       // Some pages contain a malformed structured-data block.
@@ -34,7 +62,7 @@
   const host = location.hostname;
   // This function is injected, so it cannot use the board registry. Its host list is also wider on purpose:
   // the capture panel reads any job page, including sites ApplyTrack does not sync.
-  const platforms = [
+  const platforms: [RegExp, string, string][] = [
     [/(^|\.)linkedin\.com$/, "LinkedIn", ".job-details-jobs-unified-top-card__company-name"],
     [/(^|\.)indeed\.com$/, "Indeed", '[data-testid="inlineHeader-companyName"]'],
     [/(^|\.)jobstreet\.com$/, "JobStreet", '[data-automation="advertiser-name"]'],
@@ -44,7 +72,7 @@
   const [, platform, companySelector] = platforms.find(([match]) => match.test(host)) ?? [];
   let jobUrl = location.href;
   const selected = new URLSearchParams(location.search);
-  let glintsScope;
+  let glintsScope: Element | undefined;
   let glintsTitle = "";
   let glintsCompany = "";
   let glintsLocation = "";
@@ -56,21 +84,22 @@
   if (isGlintsList) {
     const uuidPattern =
       /^\/(?:id\/jobs\/|id\/opportunities\/jobs\/(?:[^/]+\/)?)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
-    const visible = (node) => node.getClientRects().length > 0 && !node.closest('[aria-hidden="true"], [hidden]');
+    const visible = (node: Element) =>
+      node.getClientRects().length > 0 && !node.closest('[aria-hidden="true"], [hidden]');
     const jobLinkSelector = 'a[href*="/id/jobs/"], a[href*="/id/opportunities/jobs/"]';
-    const jobId = (anchor) =>
+    const jobId = (anchor: HTMLAnchorElement) =>
       anchor.origin === location.origin ? anchor.pathname.match(uuidPattern)?.[1]?.toLowerCase() : undefined;
-    const links = [...document.querySelectorAll(jobLinkSelector)].filter(visible);
+    const links = [...document.querySelectorAll<HTMLAnchorElement>(jobLinkSelector)].filter(visible);
     const companySelector = '[data-testid="company-name"], a[href*="/companies/"]';
-    const companyName = (node) => compact(node.querySelector(companySelector)?.textContent);
-    const cards = [];
+    const companyName = (node: ParentNode) => compact(node.querySelector(companySelector)?.textContent);
+    const cards: GlintsCard[] = [];
     for (const link of links) {
       const id = jobId(link);
       if (!id) continue;
-      let card = link;
+      let card: Element = link;
       for (let depth = 0; depth < 5 && card.parentElement; depth++) {
         const parent = card.parentElement;
-        const ids = [...parent.querySelectorAll(jobLinkSelector)].map(jobId).filter(Boolean);
+        const ids = [...parent.querySelectorAll<HTMLAnchorElement>(jobLinkSelector)].map(jobId).filter(Boolean);
         if (new Set(ids).size > 1) break;
         card = parent;
         if (/^(ARTICLE|LI)$/.test(card.tagName) || /card/i.test(card.getAttribute("data-testid") ?? "")) break;
@@ -80,15 +109,20 @@
         compact(link.textContent);
       if (title && !cards.some((entry) => entry.id === id)) cards.push({ id, link, card, title });
     }
-    const activeCard = (card) =>
+    // An SVG element's className is an object, so read its baseVal.
+    const classText = (node: Element) => {
+      const value: unknown = node.className;
+      return String((value as { baseVal?: unknown } | undefined)?.baseVal ?? value ?? "");
+    };
+    const activeCard = (card: GlintsCard) =>
       card.link.getAttribute("aria-current") === "true" ||
       card.link.getAttribute("aria-selected") === "true" ||
       card.card.getAttribute("aria-current") === "true" ||
       card.card.getAttribute("aria-selected") === "true" ||
       card.card.getAttribute("data-state") === "selected" ||
-      /(?:^|\s)(?:active|selected)(?:\s|$)/i.test(card.card.className?.baseVal ?? card.card.className ?? "");
+      /(?:^|\s)(?:active|selected)(?:\s|$)/i.test(classText(card.card));
     let chosen = cards.filter(activeCard);
-    let detailScope;
+    let detailScope: Element | undefined;
     const applyButtons = [...document.querySelectorAll("button, a, [role=button]")]
       .filter(visible)
       .filter((node) =>
@@ -119,7 +153,7 @@
           .find(Boolean)) ||
       "";
     const detailCompany = detailScope && companyName(detailScope);
-    const matchesDetail = ({ card, title }) =>
+    const matchesDetail = ({ card, title }: GlintsCard) =>
       title === detailHeading && (!detailCompany || !companyName(card) || companyName(card) === detailCompany);
     if (chosen.length === 1 && detailHeading && !matchesDetail(chosen[0])) chosen = [];
     if (chosen.length !== 1 && detailHeading) {
@@ -145,7 +179,7 @@
       glintsScope = detailScope;
       scope = detailScope;
       glintsTitle = detailHeading;
-      glintsCompany = detailCompany;
+      glintsCompany = detailCompany ?? "";
       glintsLocation = compact(
         detailScope.querySelector('[data-testid*="location"], [class*="location"]')?.textContent,
       );
@@ -154,7 +188,9 @@
           '[data-testid*="employment"], [data-testid*="job-type"], [class*="employment"], [class*="job-type"]',
         )?.textContent,
       );
-      const detailIds = new Set([...detailScope.querySelectorAll(jobLinkSelector)].map(jobId).filter(Boolean));
+      const detailIds = new Set(
+        [...detailScope.querySelectorAll<HTMLAnchorElement>(jobLinkSelector)].map(jobId).filter(Boolean),
+      );
       if (detailIds.size === 1) jobUrl = location.origin + "/id/jobs/" + [...detailIds][0];
     }
   }
@@ -166,17 +202,18 @@
     }
     const title = titles[0];
     const dialog = title.closest('dialog, [role="dialog"], [aria-modal="true"]');
-    scope = dialog ?? title.parentElement;
+    let container = (dialog ?? title.parentElement) as Element;
     if (!dialog) {
-      for (let parent = scope; parent && parent !== document.body; parent = parent.parentElement) {
+      for (let parent: Element | null = container; parent && parent !== document.body; parent = parent.parentElement) {
         if (parent.querySelectorAll(titleSelector).length > 1) break;
-        if (parent.querySelector(companySelector)) {
-          scope = parent;
+        if (parent.querySelector(companySelector as string)) {
+          container = parent;
           break;
         }
       }
     }
-    const jobLink = [...scope.querySelectorAll('a[href*="/job/"]')]
+    scope = container;
+    const jobLink = [...scope.querySelectorAll<HTMLAnchorElement>('a[href*="/job/"]')]
       .map((link) => new URL(link.href))
       .filter((url) => url.origin === location.origin)
       .map((url) => url.pathname.match(/^\/(?:id\/)?job\/(\d+)\/?$/)?.[1])
@@ -201,7 +238,9 @@
   const salary = posting?.baseSalary;
   const pay = salary?.value;
   const amount = typeof pay === "number" ? pay : pay?.value;
-  const range = [pay?.minValue, pay?.maxValue].filter((number) => Number.isFinite(number) && number > 0);
+  const range = [pay?.minValue, pay?.maxValue].filter(
+    (number): number is number => Number.isFinite(number) && (number as number) > 0,
+  );
   const structuredSalary = typeof amount === "number" && amount > 0 ? String(amount) : range.join(" – ");
   const rawEmploymentType =
     [posting?.employmentType].flat().map(compact).filter(Boolean).join(", ") ||
@@ -211,7 +250,7 @@
       : text(
           '[data-automation="job-detail-work-type"], [data-testid="jobsearch-JobDescriptionSection-sectionItem-job-type"]',
         ));
-  const glintsEmploymentTypes = {
+  const glintsEmploymentTypes: Partial<Record<string, string>> = {
     FULL_TIME: "Full-time",
     PART_TIME: "Part-time",
     CONTRACT: "Contract",

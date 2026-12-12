@@ -4,7 +4,7 @@ import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { readJobPage } from "../src/job-boards/capture.mjs";
+import { readJobPage } from "../src/job-boards/capture.ts";
 import { boards } from "../src/job-boards/platforms.ts";
 import { readApplicationsWorkbook, writeApplicationsWorkbook } from "../src/ui/spreadsheet.ts";
 

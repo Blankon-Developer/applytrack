@@ -1,4 +1,4 @@
-import { readJobPage as applyTrackReadJobPage } from "../capture.mjs";
+import { readJobPage as applyTrackReadJobPage } from "../capture.ts";
 
 (() => {
   const postingId = () => location.pathname.match(/^\/(?:id\/)?job\/(\d+)\/?$/)?.[1];

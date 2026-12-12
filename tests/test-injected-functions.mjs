@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import ts from "typescript";
-import { readJobPage } from "../src/job-boards/capture.mjs";
+import { readJobPage } from "../src/job-boards/capture.ts";
 import { readLinkedInTrackerJobs } from "../src/job-boards/history/linkedin.ts";
 import { readKalibrrApplications, readKalibrrPostingLocation } from "../src/job-boards/history/kalibrr.ts";
 import { readIndeedFields } from "../src/job-boards/history/indeed-posting.ts";

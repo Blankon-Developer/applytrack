@@ -1,4 +1,4 @@
-import { readJobPage } from "../capture.mjs";
+import { readJobPage } from "../capture.ts";
 import { platformForUrl } from "../platforms.ts";
 
 /**
