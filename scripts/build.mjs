@@ -69,6 +69,14 @@ try {
       outfile: join(staging, "job-boards", "platform-sync.mjs"),
       external: ["../applications/model.mjs", "./platforms.mjs"],
     }),
+    // The service worker loads vault modules unbundled, so bundle hash-wasm into kdf.mjs in place.
+    build({
+      ...bundleOptions,
+      entryPoints: ["src/vault/kdf.mjs"],
+      outfile: join(staging, "vault", "kdf.mjs"),
+      allowOverwrite: true,
+      legalComments: "inline",
+    }),
   ]).then((results) => {
     for (const result of results) {
       if (result.status === "rejected") throw result.reason;
