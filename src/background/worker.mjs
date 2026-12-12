@@ -24,9 +24,8 @@ import {
   writeData,
 } from "./vault-session.mjs";
 import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
-import { fillMissingJobDetails, readIndeedDetails } from "./platform-rows.mjs";
-import { readGlintsCaptureDetails } from "./glints-capture.mjs";
 import { forgetFlow } from "./apply-flow.mjs";
+import { readCapturePanel } from "./capture-draft.mjs";
 import { acceptsPageMessage } from "./message-rules.mjs";
 import { handlePageMessage } from "./page-messages.mjs";
 import { forgetRevokedSyncs, pendingSyncKeys, retryActiveBoard, retryBoardSync, syncBoard } from "./board-sync.mjs";
@@ -42,9 +41,8 @@ import {
   validateReport,
 } from "../applications/model.mjs";
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
-import { readJobPage } from "../job-boards/capture.mjs";
 import { acceptJobStreetRows } from "../job-boards/board-readers.mjs";
-import { boards, hasAccess, platformForUrl, postingId, reconcileScripts } from "../job-boards/platforms.mjs";
+import { boards, hasAccess, platformForUrl, reconcileScripts } from "../job-boards/platforms.mjs";
 
 const trustedPages = ["dashboard.html", "popup.html", "vault.html", "capture-panel.html"];
 
@@ -53,62 +51,11 @@ async function importData(input) {
   return validateData(await openBackup(input.passphrase, input.backup));
 }
 
-async function capture(tabId) {
-  let injection;
-  try {
-    [injection] = await chrome.scripting.executeScript({ target: { tabId }, func: readJobPage });
-  } catch {
-    throw new Error("Chrome blocked access to this tab. Use manual entry or open the job page directly.");
-  }
-  const draft = injection?.result;
-  if (
-    draft?.platform !== "Glints" ||
-    !draft.jobTitle ||
-    !draft.companyName ||
-    (draft.jobUrl && draft.location && draft.employmentType)
-  )
-    return draft;
-  const jobId = postingId("Glints", draft.jobUrl);
-  try {
-    const [details] = await chrome.scripting.executeScript({
-      target: { tabId, documentIds: [injection.documentId] },
-      func: readGlintsCaptureDetails,
-      args: [jobId, draft.jobTitle, draft.companyName],
-    });
-    return { ...draft, ...details?.result };
-  } catch {
-    return draft;
-  }
-}
-
 async function handle({ action, input = {} }, sender) {
   const record = await readVault();
   if (action === "status") return { configured: Boolean(record), unlocked: Boolean(record && (await sessionKey())) };
   if (action === "lock") return lock();
-  if (action === "capture-panel-read") {
-    const page = new URL(sender.url);
-    if (page.pathname !== "/capture-panel.html") throw new Error("Open the capture panel first.");
-    const id = page.searchParams.get("tabId");
-    const tabId = /^\d+$/.test(id ?? "") ? Number(id) : undefined;
-    if (!Number.isSafeInteger(tabId)) throw new Error("Open Capture this job from the job tab.");
-    const key = record && (await sessionKey());
-    if (!key) throw new Error("Unlock ApplyTrack to continue.");
-    try {
-      const draft = await capture(tabId);
-      if (draft?.platform === "Glints" && !draft.jobUrl) {
-        return {
-          draft,
-          tabId,
-          warning: "Could not verify the selected job link. Open its detail page or enter the job link manually.",
-        };
-      }
-      if (draft?.platform !== "Indeed") return { draft, tabId };
-      const details = await readIndeedDetails(key);
-      return { draft: fillMissingJobDetails(draft, details[postingId("Indeed", draft.jobUrl)]), tabId };
-    } catch {
-      return { draft: {}, tabId, warning: "Could not read this page. You can enter job details manually." };
-    }
-  }
+  if (action === "capture-panel-read") return readCapturePanel(sender, record);
   if (action === "setup") {
     if (record) throw new Error("ApplyTrack is already set up.");
     const password = requireVaultPassword(input.password);
