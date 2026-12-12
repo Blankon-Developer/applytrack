@@ -34,6 +34,97 @@ const NAV_GROUPS = [
   },
 ];
 
+type NavEntry = (typeof NAV_GROUPS)[number]["items"][number];
+
+function NavItem({
+  item,
+  active,
+  collapsed,
+  badge,
+  onNavigate,
+}: {
+  item: NavEntry;
+  active: boolean;
+  collapsed: boolean;
+  /** Count shown next to the label; hidden when zero or collapsed. */
+  badge: number;
+  onNavigate?: () => void;
+}) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      title={collapsed ? item.label : undefined}
+      className={cn(
+        "group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition",
+        collapsed && "justify-center px-2",
+        active
+          ? "bg-slate-100 text-[#1C1C1C] dark:bg-white/10 dark:text-white"
+          : "text-slate-600 hover:bg-slate-100/70 hover:text-[#1C1C1C] dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100",
+      )}
+    >
+      {active && !collapsed && (
+        <span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r-full bg-[#1C1C1C] dark:bg-indigo-400" />
+      )}
+      <Icon className="h-[17px] w-[17px] shrink-0" />
+      {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+      {badge > 0 && !collapsed && (
+        <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-300">
+          {badge}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** Local settings and the lock button. */
+function SidebarFooter({
+  collapsed,
+  settingsActive,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  settingsActive: boolean;
+  onNavigate?: () => void;
+}) {
+  async function lock() {
+    await request("lock");
+    onNavigate?.();
+  }
+
+  return (
+    <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-white/10">
+      <Link
+        href="/settings"
+        onClick={onNavigate}
+        title={collapsed ? "Local settings" : undefined}
+        aria-current={settingsActive ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-white/5",
+          collapsed && "justify-center px-2",
+          settingsActive && "bg-slate-100 text-[#1C1C1C] dark:bg-white/10 dark:text-white",
+        )}
+      >
+        <Settings className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+        {!collapsed && <span>Local settings</span>}
+      </Link>
+      <button
+        type="button"
+        onClick={() => void lock()}
+        title={collapsed ? "Lock ApplyTrack" : undefined}
+        className={cn(
+          "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-[#1C1C1C] dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100",
+          collapsed && "justify-center px-2",
+        )}
+      >
+        <LogOut className="h-[17px] w-[17px] shrink-0" />
+        {!collapsed && <span>Lock ApplyTrack</span>}
+      </button>
+    </div>
+  );
+}
+
 export function SidebarContent({
   collapsed = false,
   pendingReminders = 0,
@@ -44,11 +135,6 @@ export function SidebarContent({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-
-  async function lock() {
-    await request("lock");
-    onNavigate?.();
-  }
 
   return (
     <div className="flex h-full flex-col">
@@ -74,37 +160,16 @@ export function SidebarContent({
               <p className="mb-1.5 px-2.5 text-[11px] font-medium text-slate-400 dark:text-zinc-500">{group.label}</p>
             )}
             <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => {
-                const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-                const Icon = item.icon;
-                const showBadge = item.href === "/reminders" && pendingReminders > 0;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onNavigate}
-                    title={collapsed ? item.label : undefined}
-                    className={cn(
-                      "group relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition",
-                      collapsed && "justify-center px-2",
-                      active
-                        ? "bg-slate-100 text-[#1C1C1C] dark:bg-white/10 dark:text-white"
-                        : "text-slate-600 hover:bg-slate-100/70 hover:text-[#1C1C1C] dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100",
-                    )}
-                  >
-                    {active && !collapsed && (
-                      <span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-r-full bg-[#1C1C1C] dark:bg-indigo-400" />
-                    )}
-                    <Icon className="h-[17px] w-[17px] shrink-0" />
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {showBadge && !collapsed && (
-                      <span className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-300">
-                        {pendingReminders}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
+              {group.items.map((item) => (
+                <NavItem
+                  key={item.href}
+                  item={item}
+                  active={item.exact ? pathname === item.href : pathname.startsWith(item.href)}
+                  collapsed={collapsed}
+                  badge={item.href === "/reminders" ? pendingReminders : 0}
+                  onNavigate={onNavigate}
+                />
+              ))}
             </div>
           </div>
         ))}
@@ -126,34 +191,7 @@ export function SidebarContent({
         {!collapsed && <span>Support / Donation</span>}
       </a>
 
-      <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-white/10">
-        <Link
-          href="/settings"
-          onClick={onNavigate}
-          title={collapsed ? "Local settings" : undefined}
-          aria-current={pathname === "/settings" ? "page" : undefined}
-          className={cn(
-            "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-white/5",
-            collapsed && "justify-center px-2",
-            pathname === "/settings" && "bg-slate-100 text-[#1C1C1C] dark:bg-white/10 dark:text-white",
-          )}
-        >
-          <Settings className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
-          {!collapsed && <span>Local settings</span>}
-        </Link>
-        <button
-          type="button"
-          onClick={() => void lock()}
-          title={collapsed ? "Lock ApplyTrack" : undefined}
-          className={cn(
-            "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-[#1C1C1C] dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100",
-            collapsed && "justify-center px-2",
-          )}
-        >
-          <LogOut className="h-[17px] w-[17px] shrink-0" />
-          {!collapsed && <span>Lock ApplyTrack</span>}
-        </button>
-      </div>
+      <SidebarFooter collapsed={collapsed} settingsActive={pathname === "/settings"} onNavigate={onNavigate} />
     </div>
   );
 }
