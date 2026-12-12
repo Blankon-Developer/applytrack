@@ -5,7 +5,7 @@ import { handleVaultRequest } from "./vault-actions.mjs";
 import { acceptsPageMessage } from "./message-rules.mjs";
 import { handlePageMessage } from "./page-messages.mjs";
 import { forgetRevokedSyncs, retryBoardSync, syncBoard } from "./board-sync.mjs";
-import { acceptJobStreetRows } from "../job-boards/board-readers.mjs";
+import { acceptJobStreetRows } from "../job-boards/history/jobstreet.mjs";
 import { platformForUrl, reconcileScripts } from "../job-boards/platforms.mjs";
 
 // The service worker: registers Chrome event listeners and routes messages. The work happens in the

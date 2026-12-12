@@ -1,44 +1,10 @@
 ﻿import { pullGlintsPayloads } from "./readers.mjs";
 import { readLinkedInHistory } from "./history/linkedin.mjs";
 import { readKalibrrHistory } from "./history/kalibrr.mjs";
-import { indeedMyJobs, jobStreetApplied, platformForUrl } from "./platforms.mjs";
+import { readJobStreetHistory } from "./history/jobstreet.mjs";
+import { indeedMyJobs, platformForUrl } from "./platforms.mjs";
 
-const jobStreetUrl = "https://id.jobstreet.com/id/my-activity/applied-jobs";
-const jobStreetRequests = new Map();
 const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-async function readJobStreet(tab) {
-  const ownTab = !jobStreetApplied.test(tab.url);
-  const appliedTab = ownTab ? await chrome.tabs.create({ active: false, windowId: tab.windowId }) : tab;
-  if (jobStreetRequests.has(appliedTab.id)) throw new Error("JobStreet sync is already running.");
-  let timer;
-  try {
-    const jobs = await new Promise((resolve, reject) => {
-      jobStreetRequests.set(appliedTab.id, resolve);
-      timer = setTimeout(
-        () => reject(new Error("JobStreet did not return Applied Jobs. Sign in and try again.")),
-        25_000,
-      );
-      const load = ownTab
-        ? chrome.tabs.update(appliedTab.id, { url: jobStreetUrl })
-        : chrome.tabs.reload(appliedTab.id);
-      void load.catch(reject);
-    });
-    return { jobs };
-  } finally {
-    clearTimeout(timer);
-    jobStreetRequests.delete(appliedTab.id);
-    if (ownTab) await chrome.tabs.remove(appliedTab.id).catch(() => {});
-  }
-}
-
-export function acceptJobStreetRows(sender, jobs) {
-  if (!jobStreetApplied.test(sender.url ?? "") || !Array.isArray(jobs)) return false;
-  const done = jobStreetRequests.get(sender.tab.id);
-  if (!done) return false;
-  done(jobs.slice(0, 1000));
-  return true;
-}
 
 async function readIndeedSnapshot(tabId) {
   const snapshot = await chrome.tabs
@@ -87,7 +53,7 @@ export async function fetchBoardRows(tab, platform, glintsKnownLocationIds) {
     case "Glints":
       return pullGlintsPayloads(glintsKnownLocationIds);
     case "JobStreet":
-      return readJobStreet(tab);
+      return readJobStreetHistory(tab);
     case "LinkedIn":
       return readLinkedInHistory(tab);
     case "Indeed":

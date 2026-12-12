@@ -1,4 +1,4 @@
-import { postingId } from "./platforms.mjs";
+import { postingId } from "../platforms.mjs";
 
 const clean = (value, max = 100) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "");
 

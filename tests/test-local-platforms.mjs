@@ -211,7 +211,7 @@ test("JobStreet capture merges with an applied-jobs timeline", () => {
 });
 
 test("JobStreet sync fills missing details from matching postings and keeps unavailable salaries empty", async () => {
-  const { enrichJobStreetRows } = await import("../src/job-boards/jobstreet-posting.mjs");
+  const { enrichJobStreetRows } = await import("../src/job-boards/history/jobstreet-posting.mjs");
   const data = emptyData();
   const rows = ["123", "456", "789"].map((id) => ({
     isExternal: false,

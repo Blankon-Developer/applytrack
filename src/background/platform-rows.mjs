@@ -1,7 +1,7 @@
 // Saving applications read from job boards, after filling gaps from details seen on posting pages.
 import { decryptVault } from "../vault/crypto.mjs";
 import { applyPlatformRows } from "../job-boards/platform-sync.mjs";
-import { jobStreetSalaryLabel } from "../job-boards/jobstreet-posting.mjs";
+import { jobStreetSalaryLabel } from "../job-boards/history/jobstreet-posting.mjs";
 import { postingId } from "../job-boards/platforms.mjs";
 import { INDEED_DETAILS, saveData } from "./vault-session.mjs";
 

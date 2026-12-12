@@ -1,9 +1,11 @@
-﻿import { aggregateGlintsPayloads, mapPlatformStatus, normalizeAppliedJobNode } from "./parsers/index.ts";
+﻿import { aggregateGlintsPayloads } from "./parsers/index.ts";
 import { findDuplicate, statuses } from "../applications/model.mjs";
 import { platformForUrl, postingId } from "./platforms.mjs";
 import { date, text } from "./row-values.mjs";
 import { kalibrrRows } from "./history/kalibrr.mjs";
 import { linkedInRows } from "./history/linkedin.mjs";
+import { jobStreetRows } from "./history/jobstreet.mjs";
+import { timelineRows } from "./history/timeline-rows.mjs";
 
 export { aggregateGlintsPayloads };
 
@@ -55,38 +57,8 @@ export function sourceRows(platform, payload, trigger) {
       },
     ];
   }
-  if (platform === "Glints" || platform === "JobStreet") {
-    const rawRows =
-      platform === "Glints"
-        ? aggregateGlintsPayloads(payload).candidates
-        : payload.jobs
-            .filter((row) => row?.isExternal === false)
-            .map(normalizeAppliedJobNode)
-            .filter(Boolean);
-    return rawRows.map((row) => {
-      const timeline = (row.timeline ?? [])
-        .flatMap((step) => {
-          const changedAt = date(step.at);
-          return changedAt
-            ? [
-                {
-                  changedAt,
-                  newStatus: mapPlatformStatus(platform, step.status),
-                  note: text(step.message, 450) || "Synced from " + platform + " [" + text(step.status, 100) + "]",
-                },
-              ]
-            : [];
-        })
-        .sort((a, b) => a.changedAt.localeCompare(b.changedAt));
-      const last = timeline.at(-1);
-      return {
-        ...row,
-        timeline,
-        observedAt: last?.changedAt,
-        status: last?.newStatus ?? mapPlatformStatus(platform, row.platformStatus),
-      };
-    });
-  }
+  if (platform === "Glints") return timelineRows("Glints", aggregateGlintsPayloads(payload).candidates);
+  if (platform === "JobStreet") return jobStreetRows(payload);
   if (platform === "LinkedIn") return linkedInRows(payload);
   if (platform === "Kalibrr") return kalibrrRows(payload);
   if (platform === "Indeed")
