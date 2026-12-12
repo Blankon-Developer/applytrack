@@ -80,10 +80,16 @@ function open(key, envelope, purpose) {
   );
 }
 
+// Authenticate the envelope's format version and KDF parameters along with its purpose.
+function envelopeContext(purpose, version, { name, m, t, p }) {
+  return `${purpose}|v${version}|${name}|m=${m}|t=${t}|p=${p}`;
+}
+
 export async function protect(secret, value, purpose) {
   const salt = random(16);
   const key = await derivedKey(secret, salt, ARGON2ID);
-  return { v: ENVELOPE_VERSION, kdf: { ...ARGON2ID }, salt: base64(salt), ...await seal(key, value, purpose) };
+  const context = envelopeContext(purpose, ENVELOPE_VERSION, ARGON2ID);
+  return { v: ENVELOPE_VERSION, kdf: { ...ARGON2ID }, salt: base64(salt), ...await seal(key, value, context) };
 }
 
 export async function unprotect(secret, envelope, purpose) {
@@ -94,7 +100,7 @@ export async function unprotect(secret, envelope, purpose) {
   }
   const params = checkKdf(envelope.kdf);
   const key = await derivedKey(secret, bytes(envelope.salt, 16), params);
-  return new Uint8Array(await open(key, envelope, purpose));
+  return new Uint8Array(await open(key, envelope, envelopeContext(purpose, envelope.v, params)));
 }
 
 function importDataKey(rawKey) {

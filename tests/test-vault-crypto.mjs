@@ -154,3 +154,17 @@ test("openBackup reports version 1 backups as outdated", async () => {
   assert.equal(backup.version, 2);
   await assert.rejects(openBackup("a long backup passphrase", { ...backup, version: 1 }), OutdatedFormatError);
 });
+
+test("the AES-GCM associated data covers purpose, version, and KDF parameters", async () => {
+  const envelope = await protect(secret, value, PURPOSE);
+  const salt = Uint8Array.from(atob(envelope.salt), (character) => character.charCodeAt(0));
+  const key = await deriveAesKey(secret, salt, envelope.kdf);
+  const decrypt = (additional) => crypto.subtle.decrypt({
+    name: "AES-GCM",
+    iv: Uint8Array.from(atob(envelope.iv), (character) => character.charCodeAt(0)),
+    additionalData: new TextEncoder().encode(additional),
+  }, key, Uint8Array.from(atob(envelope.ciphertext), (character) => character.charCodeAt(0)));
+  assert.deepEqual(new Uint8Array(await decrypt(PURPOSE + "|v2|argon2id|m=65536|t=3|p=1")), value);
+  await assert.rejects(decrypt(PURPOSE));
+  await assert.rejects(decrypt(PURPOSE + "|v3|argon2id|m=65536|t=3|p=1"));
+});
