@@ -62,7 +62,7 @@ try {
       entryPoints: {
         dashboard: "src/ui/dashboard.tsx",
         popup: "src/ui/popup.mjs",
-        "capture-panel": "src/ui/capture-panel.mjs",
+        "capture-panel": "src/ui/capture-panel.ts",
       },
       outdir: join(staging, "ui"),
       splitting: true,

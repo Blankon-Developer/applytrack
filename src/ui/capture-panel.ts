@@ -1,7 +1,8 @@
 import { request } from "./data.ts";
 
-const $ = (selector) => document.querySelector(selector);
-const form = $("#capture-form");
+// The capture panel's elements are all in capture-panel.html.
+const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector(selector) as E;
+const form = $<HTMLFormElement>("#capture-form");
 const statusBox = $("#status");
 const themeKey = "applytrack-theme";
 const fields = [
@@ -18,8 +19,8 @@ const fields = [
 ];
 let dirty = false;
 let busy = false;
-const saveStatus = form.elements.namedItem("status");
-const dateInput = form.elements.namedItem("appliedAt");
+const saveStatus = form.elements.namedItem("status") as HTMLSelectElement;
+const dateInput = form.elements.namedItem("appliedAt") as HTMLInputElement;
 
 function syncTheme() {
   document.documentElement.dataset.theme = localStorage.getItem(themeKey) === "dark" ? "dark" : "light";
@@ -30,22 +31,22 @@ window.addEventListener("storage", (event) => {
   if (event.key === themeKey || event.key === null) syncTheme();
 });
 
-function showStatus(message, tone = "") {
+function showStatus(message: string, tone = "") {
   statusBox.className = "status" + (tone ? " " + tone : "");
   statusBox.textContent = message;
 }
 
-function setBusy(value) {
+function setBusy(value: boolean) {
   busy = value;
-  $("#refresh").disabled = value;
-  $("#save").disabled = value;
-  form.querySelector(".grid").inert = value;
+  $<HTMLButtonElement>("#refresh").disabled = value;
+  $<HTMLButtonElement>("#save").disabled = value;
+  (form.querySelector(".grid") as HTMLElement).inert = value;
 }
 
-function assignDraft(draft = {}) {
+function assignDraft(draft: Record<string, unknown> = {}) {
   for (const name of fields) {
     if (name === "status" || name === "appliedAt") continue;
-    const control = form.elements.namedItem(name);
+    const control = form.elements.namedItem(name) as HTMLInputElement;
     control.value = draft[name] == null ? "" : String(draft[name]);
   }
   saveStatus.value = "SAVED";
@@ -64,7 +65,9 @@ async function readPage(refresh = false) {
   $("#source-detail").textContent = "Checking the active job posting.";
   showStatus("");
   try {
-    const result = await request("capture-panel-read");
+    const result = await request<{ draft?: Record<string, unknown>; warning?: string } | undefined>(
+      "capture-panel-read",
+    );
     assignDraft(result?.draft ?? {});
     const hasJob = Boolean(result?.draft?.jobTitle || result?.draft?.companyName);
     $("#source-title").textContent = hasJob ? "Job details found" : "No job details found";
@@ -74,7 +77,7 @@ async function readPage(refresh = false) {
   } catch (error) {
     $("#source-title").textContent = "Could not read the posting";
     $("#source-detail").textContent = "You can still enter the job details manually.";
-    showStatus(error.message || "ApplyTrack could not read this page.", "err");
+    showStatus((error as Error).message || "ApplyTrack could not read this page.", "err");
   } finally {
     setBusy(false);
   }
@@ -105,7 +108,7 @@ form.addEventListener("submit", async (event) => {
   setBusy(true);
   showStatus("");
   try {
-    const result = await request("save-application", payload);
+    const result = await request<{ id?: string; duplicate?: string } | undefined>("save-application", payload);
     if (result?.duplicate) {
       showStatus("This job is already tracked. Open your dashboard to review the existing entry.", "warn");
       return;
@@ -113,7 +116,7 @@ form.addEventListener("submit", async (event) => {
     showStatus(status === "APPLIED" ? "Application saved as applied." : "Job saved to your applications.", "ok");
     dirty = false;
   } catch (error) {
-    showStatus(error.message || "Could not save this job. Please try again.", "err");
+    showStatus((error as Error).message || "Could not save this job. Please try again.", "err");
   } finally {
     setBusy(false);
   }
