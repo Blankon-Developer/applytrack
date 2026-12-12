@@ -32,6 +32,8 @@
   }
 
   const host = location.hostname;
+  // This function is injected, so it cannot use the board registry. Its host list is also wider on purpose:
+  // the capture panel reads any job page, including sites ApplyTrack does not sync.
   const platforms = [
     [/(^|\.)linkedin\.com$/, "LinkedIn", ".job-details-jobs-unified-top-card__company-name"],
     [/(^|\.)indeed\.com$/, "Indeed", '[data-testid="inlineHeader-companyName"]'],

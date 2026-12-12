@@ -1,4 +1,5 @@
 import { readJobPage } from "../capture.mjs";
+import { platformForUrl } from "../platforms.mjs";
 
 /**
  * ApplyTrack — Content Script
@@ -9,21 +10,9 @@ import { readJobPage } from "../capture.mjs";
  *  3. Send the payload to the background service worker, which writes to the local vault.
  */
 
-const PLATFORM_RULES = {
-  "glints.com": { name: "Glints" },
-  "id.jobstreet.com": { name: "JobStreet" },
-  "linkedin.com": { name: "LinkedIn" },
-  "kalibrr.com": { name: "Kalibrr" },
-  "kalibrr.id": { name: "Kalibrr" },
-  "indeed.com": { name: "Indeed" },
-};
-
+// The job board of this page. Content scripts are only registered on job board sites.
 function platformForHost() {
-  const host = location.hostname.replace(/^www\./, "");
-  for (const key of Object.keys(PLATFORM_RULES)) {
-    if (host === key || host.endsWith(`.${key}`)) return PLATFORM_RULES[key].name;
-  }
-  return "Others";
+  return platformForUrl(location.href) ?? "Others";
 }
 
 /* ------------------------------- scraping ------------------------------- */
