@@ -3,6 +3,7 @@
   openBackup, OutdatedFormatError, protect, requireVaultPassword, unprotect,
 } from "../vault/crypto.mjs";
 import { deleteVault, readVault, writeVault } from "../vault/storage.mjs";
+import { throttleMessage, unlockDelay } from "../vault/throttle.mjs";
 import { emptyData, importExcelApplications, lockDurations, mergeData, saveApplication, saveReminder, statuses, validateData, validateReport } from "../applications/model.mjs";
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
 import { readJobPage } from "../job-boards/capture.mjs";
@@ -15,6 +16,7 @@ import { boards, indeedMyJobs, linkedInStage, platformForUrl, postingId, reconci
 
 const SESSION = "vaultSession";
 const LOCK_ALARM = "vault-lock";
+const UNLOCK_THROTTLE = "unlockThrottle";
 const REMINDER_ALARM = "check-reminders";
 const PASSWORD = "applytrack-password-v1";
 const RECOVERY = "applytrack-recovery-v1";
@@ -76,13 +78,22 @@ async function openData(record) {
   return { key, data };
 }
 
+// Failed attempts are kept in session storage so restarting the service worker does not reset them.
 async function unlockKey(secret, envelope, purpose) {
+  const throttle = (await chrome.storage.session.get(UNLOCK_THROTTLE))[UNLOCK_THROTTLE] ?? { failures: 0, until: 0 };
+  const remaining = throttle.until - Date.now();
+  if (remaining > 0) throw new Error(throttleMessage(remaining));
+  let key;
   try {
-    return await unprotect(secret, envelope, purpose);
+    key = await unprotect(secret, envelope, purpose);
   } catch (error) {
     if (error instanceof OutdatedFormatError) throw error;
+    const failures = throttle.failures + 1;
+    await chrome.storage.session.set({ [UNLOCK_THROTTLE]: { failures, until: Date.now() + unlockDelay(failures) } });
     throw new Error(purpose === PASSWORD ? "Incorrect password." : "Incorrect recovery code.");
   }
+  if (throttle.failures) await chrome.storage.session.remove(UNLOCK_THROTTLE);
+  return key;
 }
 
 async function importData(input) {
@@ -573,7 +584,7 @@ async function handle({ action, input = {} }, sender) {
   if (action === "reset") {
     if (input.confirmation !== "DELETE") throw new Error("Type DELETE to confirm.");
     await deleteVault();
-    await chrome.storage.session.remove(Object.keys(boards).map(pendingSyncKey));
+    await chrome.storage.session.remove([UNLOCK_THROTTLE, ...Object.keys(boards).map(pendingSyncKey)]);
     await lock();
     return;
   }
