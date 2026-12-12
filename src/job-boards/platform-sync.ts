@@ -119,21 +119,38 @@ function resolveIndeed(applications: ApplicationRecord[], row: SourceRow): Appli
   );
 }
 
+const BEFORE_SUBMIT = ["SAVED", "CLICKED_APPLY"];
+
+/** Whether this board is trusted to move the application from its current stage to the row's. */
+function boardMayMoveStatus(existing: ApplicationRecord, row: SyncRow): boolean {
+  // A click on Apply only matters for a job that was merely saved.
+  if (row.status === "CLICKED_APPLY" && existing.status !== "SAVED") return false;
+  // LinkedIn only reports saved/applied, so it never moves a later stage.
+  if (row.platform === "LinkedIn" && !BEFORE_SUBMIT.includes(existing.status)) return false;
+  // "Applied" from a board does not undo a later stage, unless Indeed explicitly reset the application.
+  const indeedReset = row.platform === "Indeed" && row.explicitReset && row.observedAt;
+  if (row.status === "APPLIED" && !baseline.has(existing.status) && !indeedReset) return false;
+  // Kalibrr keeps showing old stages after an outcome; an outcome is final there.
+  return !(row.platform === "Kalibrr" && terminal.has(existing.status));
+}
+
+/** Whether the row describes an older state than the vault already has. */
+function isStale(existing: ApplicationRecord, row: SyncRow): boolean {
+  if (!row.observedAt) return false;
+  if (existing.platformObservedAt && row.observedAt <= existing.platformObservedAt) return true;
+  // A reset older than the latest history entry no longer applies.
+  return Boolean(row.explicitReset) && (existing.history.at(-1)?.changedAt ?? "") > row.observedAt;
+}
+
+/**
+ * Whether a board row may replace the status the vault already has. The board is only
+ * trusted to move an application forward from what the extension itself sets; a status
+ * the user chose is kept and reported.
+ */
 function statusChange(existing: ApplicationRecord, row: SyncRow): "same" | "update" | "manual status retained" {
   if (existing.status === row.status) return "same";
   if (existing.statusManual) return "manual status retained";
-  if (row.status === "CLICKED_APPLY" && existing.status !== "SAVED") return "same";
-  if (row.platform === "LinkedIn" && !["SAVED", "CLICKED_APPLY"].includes(existing.status)) return "same";
-  if (
-    row.status === "APPLIED" &&
-    !baseline.has(existing.status) &&
-    !(row.platform === "Indeed" && row.explicitReset && row.observedAt)
-  )
-    return "same";
-  if (row.platform === "Kalibrr" && terminal.has(existing.status)) return "same";
-  if (existing.platformObservedAt && row.observedAt && row.observedAt <= existing.platformObservedAt) return "same";
-  if (row.explicitReset && row.observedAt && (existing.history.at(-1)?.changedAt ?? "") > row.observedAt) return "same";
-  return "update";
+  return boardMayMoveStatus(existing, row) && !isStale(existing, row) ? "update" : "same";
 }
 
 function historyFor(
@@ -163,34 +180,138 @@ function historyFor(
   return history;
 }
 
-function enrich(existing: ApplicationRecord, row: SyncRow, now: string): ApplicationRecord {
-  const result = { ...existing };
+/** Copies details the board knows and the application lacks; never overwrites what the user entered. */
+function fillMissingDetails(result: ApplicationRecord, row: SyncRow) {
   for (const field of ["jobUrl", "location", "companyLocation", "employmentType", "salary"] as const) {
     const value = row[field];
     if (!result[field] && value) result[field] = value;
   }
+  // Replace an id that was only derived from the URL with the board's own id.
   const id = postingId(row.platform, row.jobUrl);
   if (row.externalId && (!result.externalId || result.externalId === id || result.externalId === "job-" + id)) {
     result.externalId = row.externalId;
   }
+}
+
+/** Closed and flag state always follow the board, which is the only source for them. */
+function copyPostingState(result: ApplicationRecord, row: SyncRow) {
   if (typeof row.jobClosed === "boolean") result.jobClosed = row.jobClosed;
   if (row.jobClosed === false) result.jobClosedAt = undefined;
   if (row.jobClosed === true && date(row.jobClosedAt)) result.jobClosedAt = date(row.jobClosedAt);
   if (row.jobFlag !== undefined) result.jobFlag = row.jobFlag;
-  const needsLinkedInDate =
+}
+
+/**
+ * LinkedIn reports when an application was sent. Use it when the vault's date is only a
+ * placeholder: unknown, set before submitting, from an older import, or less exact.
+ */
+function copyLinkedInAppliedDate(result: ApplicationRecord, existing: ApplicationRecord, row: SyncRow) {
+  if (row.platform !== "LinkedIn" || row.status !== "APPLIED" || !row.reportedAppliedAt) return;
+  const placeholderDate =
     existing.appliedAtUnknown ||
-    ["SAVED", "CLICKED_APPLY"].includes(existing.status) ||
+    BEFORE_SUBMIT.includes(existing.status) ||
     (existing.source === "IMPORT" && existing.appliedAtApproximate === undefined) ||
     (existing.appliedAtApproximate === true && !row.appliedAtApproximate);
-  if (row.platform === "LinkedIn" && row.status === "APPLIED" && row.reportedAppliedAt && needsLinkedInDate) {
-    result.appliedAt = row.reportedAppliedAt;
-    result.appliedAtUnknown = false;
-    result.appliedAtApproximate = row.appliedAtApproximate === true;
-  }
+  if (!placeholderDate) return;
+  result.appliedAt = row.reportedAppliedAt;
+  result.appliedAtUnknown = false;
+  result.appliedAtApproximate = row.appliedAtApproximate === true;
+}
+
+/** The application with everything but its status brought up to date; the same object if nothing changed. */
+function enrich(existing: ApplicationRecord, row: SyncRow, now: string): ApplicationRecord {
+  const result = { ...existing };
+  fillMissingDetails(result, row);
+  copyPostingState(result, row);
+  copyLinkedInAppliedDate(result, existing, row);
   if (row.observedAt && (!result.platformObservedAt || row.observedAt > result.platformObservedAt)) {
     result.platformObservedAt = row.observedAt;
   }
   return JSON.stringify(result) === JSON.stringify(existing) ? existing : { ...result, updatedAt: now };
+}
+
+/** LinkedIn rows may carry no applied date; then the date is marked unknown instead of guessed. */
+function linkedInDateFlags(row: SyncRow) {
+  if (row.platform !== "LinkedIn" || row.status !== "APPLIED") return {};
+  return row.reportedAppliedAt
+    ? { appliedAtApproximate: row.appliedAtApproximate === true }
+    : { appliedAtUnknown: true };
+}
+
+function newApplication(row: SyncRow, platform: string, trigger: Trigger, now: string): ApplicationRecord {
+  return {
+    id: crypto.randomUUID(),
+    platform,
+    jobUrl: row.jobUrl,
+    jobTitle: row.jobTitle,
+    companyName: row.companyName,
+    location: row.location,
+    salary: row.salary,
+    employmentType: row.employmentType,
+    ...(row.companyLocation ? { companyLocation: row.companyLocation } : {}),
+    externalId: row.externalId,
+    notes: "",
+    archived: false,
+    jobClosed: row.jobClosed === true,
+    jobFlag: row.jobFlag ?? "",
+    appliedAt: row.appliedAt,
+    updatedAt: now,
+    status: row.status,
+    statusManual: false,
+    ...linkedInDateFlags({ ...row, platform }),
+    source: trigger === "sync" ? "IMPORT" : "EXTENSION",
+    createdAt: now,
+    jobClosedAt: date(row.jobClosedAt),
+    lastStatusChangeAt: row.observedAt ?? row.appliedAt,
+    platformObservedAt: row.observedAt,
+    history: historyFor(row, undefined, now, trigger),
+  };
+}
+
+/**
+ * The status update for an existing application. When it is the first sign that a saved
+ * job was actually submitted, the applied date moves to the board's date as well.
+ */
+function withNewStatus(
+  next: ApplicationRecord,
+  existing: ApplicationRecord,
+  row: SyncRow,
+  trigger: Trigger,
+  now: string,
+): ApplicationRecord {
+  const firstSubmitted = BEFORE_SUBMIT.includes(existing.status) && !BEFORE_SUBMIT.includes(row.status);
+  const linkedInWithoutDate = row.platform === "LinkedIn" && !row.reportedAppliedAt;
+  return {
+    ...next,
+    status: row.status,
+    updatedAt: now,
+    history: historyFor(row, existing, now, trigger),
+    lastStatusChangeAt: row.observedAt ?? now,
+    ...(firstSubmitted && !linkedInWithoutDate ? { appliedAt: row.appliedAt } : {}),
+    ...(firstSubmitted && linkedInWithoutDate ? { appliedAtUnknown: true } : {}),
+  };
+}
+
+type Resolved = { row: SyncRow; matched?: ApplicationRecord } | { conflict: string } | { skip: true };
+
+/**
+ * Turns a board row into a clean SyncRow. Indeed's history can lack URLs, so its rows are
+ * first matched to existing applications by posting id or by title and company.
+ */
+function resolveRow(data: VaultData, platform: string, input: SourceRow, trigger: Trigger, now: string): Resolved {
+  const candidates = platform === "Indeed" && trigger !== "capture" ? resolveIndeed(data.applications, input) : [];
+  if (candidates.length > 1) return { conflict: "Multiple applications match" };
+  const matched = candidates[0];
+  const filled = {
+    ...input,
+    jobTitle: input.jobTitle || matched?.jobTitle,
+    companyName: input.companyName || matched?.companyName,
+    jobUrl: input.jobUrl || matched?.jobUrl,
+  };
+  const row =
+    cleanCandidate(platform, filled, now) ??
+    (matched && !input.jobUrl ? ({ ...matched, ...input, platform, jobUrl: matched.jobUrl } as SyncRow) : null);
+  return row ? { row, matched } : { skip: true };
 }
 
 export function applyPlatformRows(
@@ -202,66 +323,24 @@ export function applyPlatformRows(
 ): SyncSummary {
   const summary: SyncSummary = { created: 0, updated: 0, unchanged: 0, conflicts: [], skipped: 0 };
   for (const input of sourceRows(platform, raw, trigger).slice(0, 1000)) {
-    const candidates = platform === "Indeed" && trigger !== "capture" ? resolveIndeed(data.applications, input) : [];
-    if (candidates.length > 1) {
-      summary.conflicts.push({ title: text(input.jobTitle) || "Indeed job", reason: "Multiple applications match" });
+    const resolved = resolveRow(data, platform, input, trigger, now);
+    if ("conflict" in resolved) {
+      summary.conflicts.push({ title: text(input.jobTitle) || "Indeed job", reason: resolved.conflict });
       continue;
     }
-    const matched = candidates[0];
-    const row: SyncRow | null =
-      cleanCandidate(
-        platform,
-        {
-          ...input,
-          jobTitle: input.jobTitle || matched?.jobTitle,
-          companyName: input.companyName || matched?.companyName,
-          jobUrl: input.jobUrl || matched?.jobUrl,
-        },
-        now,
-      ) ?? (matched && !input.jobUrl ? ({ ...matched, ...input, platform, jobUrl: matched.jobUrl } as SyncRow) : null);
-    if (!row) {
+    if ("skip" in resolved) {
       summary.skipped++;
       continue;
     }
+    const { row, matched } = resolved;
     const existing = matched ?? findDuplicate(data.applications, row);
     if (!existing) {
-      if (row.doNotCreate) {
-        summary.skipped++;
-        continue;
+      // Some rows (e.g. Indeed status updates) may only update a known application.
+      if (row.doNotCreate) summary.skipped++;
+      else {
+        data.applications.push(newApplication(row, platform, trigger, now));
+        summary.created++;
       }
-      data.applications.push({
-        id: crypto.randomUUID(),
-        platform,
-        jobUrl: row.jobUrl,
-        jobTitle: row.jobTitle,
-        companyName: row.companyName,
-        location: row.location,
-        salary: row.salary,
-        employmentType: row.employmentType,
-        ...(row.companyLocation ? { companyLocation: row.companyLocation } : {}),
-        externalId: row.externalId,
-        notes: "",
-        archived: false,
-        jobClosed: row.jobClosed === true,
-        jobFlag: row.jobFlag ?? "",
-        appliedAt: row.appliedAt,
-        updatedAt: now,
-        status: row.status,
-        statusManual: false,
-        ...(platform === "LinkedIn" && row.status === "APPLIED" && !row.reportedAppliedAt
-          ? { appliedAtUnknown: true }
-          : {}),
-        ...(platform === "LinkedIn" && row.status === "APPLIED" && row.reportedAppliedAt
-          ? { appliedAtApproximate: row.appliedAtApproximate === true }
-          : {}),
-        source: trigger === "sync" ? "IMPORT" : "EXTENSION",
-        createdAt: now,
-        jobClosedAt: date(row.jobClosedAt),
-        lastStatusChangeAt: row.observedAt ?? row.appliedAt,
-        platformObservedAt: row.observedAt,
-        history: historyFor(row, undefined, now, trigger),
-      });
-      summary.created++;
       continue;
     }
     if (existing.platform !== platform) {
@@ -272,27 +351,9 @@ export function applyPlatformRows(
       continue;
     }
     const decision = statusChange(existing, row);
-    if (decision === "manual status retained") {
-      summary.conflicts.push({ title: existing.jobTitle, reason: decision });
-    }
-    let next = enrich(existing, row, now);
-    if (decision === "update") {
-      const recentlySubmitted =
-        ["SAVED", "CLICKED_APPLY"].includes(existing.status) && !["SAVED", "CLICKED_APPLY"].includes(row.status);
-      next = {
-        ...next,
-        status: row.status,
-        updatedAt: now,
-        history: historyFor(row, existing, now, trigger),
-        lastStatusChangeAt: row.observedAt ?? now,
-        ...(recentlySubmitted && (row.platform !== "LinkedIn" || row.reportedAppliedAt)
-          ? { appliedAt: row.appliedAt }
-          : {}),
-        ...(recentlySubmitted && row.platform === "LinkedIn" && !row.reportedAppliedAt
-          ? { appliedAtUnknown: true }
-          : {}),
-      };
-    }
+    if (decision === "manual status retained") summary.conflicts.push({ title: existing.jobTitle, reason: decision });
+    const enriched = enrich(existing, row, now);
+    const next = decision === "update" ? withNewStatus(enriched, existing, row, trigger, now) : enriched;
     if (next === existing) summary.unchanged++;
     else {
       data.applications[data.applications.indexOf(existing)] = next;
