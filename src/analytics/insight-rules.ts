@@ -16,20 +16,21 @@ export type Snapshot = {
   funnel: Awaited<ReturnType<typeof getConversionFunnel>>;
 };
 
-export function buildRuleBasedInsights(s: Snapshot): InsightReport {
-  const insights: string[] = [];
-  const recommendations: string[] = [];
-  const { metrics, platforms, monthly, funnel } = s;
+/** Where each rule writes what it found. */
+type Findings = { insights: string[]; recommendations: string[] };
 
-  // Volume trend
+/** This month against last month. */
+function volumeTrend({ metrics }: Snapshot, { insights }: Findings) {
   const trend = metrics.thisMonthApplications - metrics.lastMonthApplications;
   insights.push(
     trend >= 0
       ? `You applied to ${metrics.thisMonthApplications} jobs this month, ${trend} more than last month.`
       : `You applied to ${metrics.thisMonthApplications} jobs this month, ${Math.abs(trend)} fewer than last month.`,
   );
+}
 
-  // Rates vs. healthy benchmarks (rough industry ballparks)
+/** Interview and offer rates against rough industry ballparks. */
+function rateBenchmarks({ metrics }: Snapshot, { insights, recommendations }: Findings) {
   if (metrics.totalApplications > 0) {
     if (metrics.interviewRate < 0.1) {
       insights.push(`Interview rate is ${toPercent(metrics.interviewRate)} — below the ~10-20% typical range.`);
@@ -43,8 +44,10 @@ export function buildRuleBasedInsights(s: Snapshot): InsightReport {
       insights.push(`Offer rate is ${toPercent(metrics.offerRate)} across ${metrics.totalApplications} applications.`);
     }
   }
+}
 
-  // Best platform
+/** Which board converts best, and which one to spend less time on. */
+function platformComparison({ platforms }: Snapshot, { insights, recommendations }: Findings) {
   if (platforms.length > 1) {
     const best = [...platforms].sort((a, b) => b.interviewRate - a.interviewRate || b.applications - a.applications)[0];
     if (best.interviewRate > 0) {
@@ -60,8 +63,10 @@ export function buildRuleBasedInsights(s: Snapshot): InsightReport {
       );
     }
   }
+}
 
-  // Funnel drop-off
+/** The first stage where most applications stop. */
+function funnelDropOff({ funnel }: Snapshot, { insights, recommendations }: Findings) {
   for (let i = 1; i < funnel.length; i++) {
     const prev = funnel[i - 1];
     const cur = funnel[i];
@@ -80,12 +85,21 @@ export function buildRuleBasedInsights(s: Snapshot): InsightReport {
       }
     }
   }
+}
 
-  // Activity streak
+/** Applying in one burst instead of steadily. */
+function consistency({ metrics, monthly }: Snapshot, { recommendations }: Findings) {
   const activeMonths = monthly.filter((m) => m.applications > 0).length;
   if (metrics.totalApplications > 0 && activeMonths <= 1) {
     recommendations.push("Apply consistently (3-5 quality applications per week) instead of batching.");
   }
+}
+
+export function buildRuleBasedInsights(s: Snapshot): InsightReport {
+  const findings: Findings = { insights: [], recommendations: [] };
+  for (const rule of [volumeTrend, rateBenchmarks, platformComparison, funnelDropOff, consistency]) rule(s, findings);
+  const { insights, recommendations } = findings;
+  const { metrics } = s;
 
   if (!insights.length) insights.push("Not enough data yet — add more applications to unlock insights.");
 
