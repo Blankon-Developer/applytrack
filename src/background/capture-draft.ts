@@ -5,7 +5,7 @@ import type { VaultRecord } from "../vault/storage.ts";
 import { postingId } from "../job-boards/platforms.ts";
 import { sessionKey } from "./vault-session.ts";
 import { fillMissingJobDetails, readIndeedDetails } from "./platform-rows.ts";
-import { readGlintsCaptureDetails } from "./glints-capture.mjs";
+import { readGlintsCaptureDetails } from "./glints-capture.ts";
 
 // Reads the job from the tab, and on Glints adds details from the Glints API that the page does not show.
 async function readDraft(tabId: number): Promise<JobPage | undefined> {
