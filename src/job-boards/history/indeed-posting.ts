@@ -1,6 +1,40 @@
 const jobKeyPattern = /^[a-f0-9]{16}$/i;
 
-function readRootProps(html) {
+export type IndeedFields = { employmentType?: string; salary?: string; location?: string };
+type PostingResult = { fields: IndeedFields; status?: number };
+export type IndeedPostingJob = { jobKey?: unknown; jobUrl?: unknown; needsLocation?: boolean };
+
+// Only the parts of Indeed's `window._rootProps` that are read; every value is untrusted page data.
+type Labelled = string | { formattedText?: unknown; label?: unknown } | null | undefined;
+type SalaryHeader = {
+  salaryCurrency?: unknown;
+  salaryMin?: unknown;
+  salaryMax?: unknown;
+  salaryType?: unknown;
+  formattedLocation?: unknown;
+};
+type IndeedJobModel = {
+  structuredDataJobSummaryModel?: {
+    jobKey?: unknown;
+    salary?: Labelled;
+    jobTypeAndShiftSectionApp?: { jobType?: Labelled | Labelled[] };
+  };
+  jobDescriptionSectionModel?: { jobDetailsSection?: { jobTypes?: Labelled | Labelled[]; salaryInfoModel?: Labelled } };
+  jobMetadataHeaderModel?: { jobType?: Labelled | Labelled[] };
+  jobInfoHeaderModel?: SalaryHeader;
+};
+type IndeedRootProps =
+  | {
+      preloadedVJData?: {
+        jobKey?: unknown;
+        salaryInfoModel?: Labelled;
+        jobInfoWrapperModel?: { jobInfoModel?: IndeedJobModel };
+      };
+    }
+  | null
+  | undefined;
+
+function readRootProps(html: string): IndeedRootProps {
   const match = /window\._rootProps\s*=\s*\{/.exec(html);
   if (!match) return;
   const start = match.index + match[0].length - 1;
@@ -18,24 +52,27 @@ function readRootProps(html) {
 }
 
 // Also injected directly into a loaded job page, so all parsing stays self-contained.
-export function readIndeedFields(expectedKey, rootProps = globalThis._rootProps) {
-  const clean = (value, max = 100) =>
+export function readIndeedFields(
+  expectedKey: string,
+  rootProps: IndeedRootProps = (globalThis as { _rootProps?: IndeedRootProps })._rootProps,
+): IndeedFields {
+  const clean = (value: unknown, max = 100) =>
     typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
-  function formatSalary(models, header) {
+  function formatSalary(models: Labelled[], header: SalaryHeader | undefined) {
     const label = models
       .map((model) => clean(typeof model === "string" ? model : model?.formattedText || model?.label))
       .find((value) => /\d/.test(value));
     if (label) return label;
     const currency = header?.salaryCurrency;
-    if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) return "";
+    if (!header || typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) return "";
     const min = header.salaryMin;
     const max = header.salaryMax;
-    const valid = (number) => Number.isFinite(number) && number > 0;
+    const valid = (number: unknown): number is number => Number.isFinite(number) && (number as number) > 0;
     const amounts = [...new Set([min, max].filter(valid))].sort((a, b) => a - b);
     if (!amounts.length) return "";
     const formatter = new Intl.NumberFormat(currency === "IDR" ? "id-ID" : "en", { style: "currency", currency });
     const prefix = valid(min) && !valid(max) ? "From " : valid(max) && !valid(min) ? "Up to " : "";
-    const period = {
+    const periods: Partial<Record<string, string>> = {
       HOUR: "hour",
       HOURLY: "hour",
       DAY: "day",
@@ -47,7 +84,8 @@ export function readIndeedFields(expectedKey, rootProps = globalThis._rootProps)
       YEAR: "year",
       YEARLY: "year",
       ANNUAL: "year",
-    }[clean(header.salaryType).toUpperCase()];
+    };
+    const period = periods[clean(header.salaryType).toUpperCase()];
     return prefix + amounts.map((amount) => formatter.format(amount)).join(" – ") + (period ? " / " + period : "");
   }
   const page = rootProps?.preloadedVJData;
@@ -68,19 +106,19 @@ export function readIndeedFields(expectedKey, rootProps = globalThis._rootProps)
   return {
     employmentType: clean([...new Set(types)].join(", ")),
     salary: clean(
-      formatSalary([summary?.salary, section?.salaryInfoModel, page.salaryInfoModel], job.jobInfoHeaderModel),
+      formatSalary([summary?.salary, section?.salaryInfoModel, page?.salaryInfoModel], job.jobInfoHeaderModel),
     ),
     location: clean(job.jobInfoHeaderModel?.formattedLocation, 200),
   };
 }
 
-export function readIndeedPostingDetails(html, expectedKey) {
+export function readIndeedPostingDetails(html: string, expectedKey: string): IndeedFields {
   return readIndeedFields(expectedKey, readRootProps(html) ?? null);
 }
 
-function matchingPostingUrl(key, rawUrl) {
+function matchingPostingUrl(key: string, rawUrl: unknown): string | undefined {
   try {
-    const url = new URL(rawUrl);
+    const url = new URL(rawUrl as string);
     if (
       url.protocol === "https:" &&
       !url.port &&
@@ -102,7 +140,7 @@ function matchingPostingUrl(key, rawUrl) {
   }
 }
 
-async function fetchPosting(key, url, signal) {
+async function fetchPosting(key: string, url: string, signal: AbortSignal): Promise<PostingResult> {
   try {
     const response = await fetch(url, {
       credentials: "include",
@@ -117,7 +155,10 @@ async function fetchPosting(key, url, signal) {
   return { fields: {} };
 }
 
-export async function loadIndeedCaptureDetails(key, { needsSalary, needsType }) {
+export async function loadIndeedCaptureDetails(
+  key: string,
+  { needsSalary, needsType }: { needsSalary?: boolean; needsType?: boolean },
+): Promise<IndeedFields> {
   if (!jobKeyPattern.test(key)) return {};
   const signal = AbortSignal.timeout(6_000);
   const first = await fetchPosting(key, "https://id.indeed.com/viewjob?jk=" + key, signal);
@@ -135,12 +176,17 @@ export async function loadIndeedCaptureDetails(key, { needsSalary, needsType }) 
   };
 }
 
-async function readPostingTab(key, url, windowId, signal) {
-  let tabId;
+async function readPostingTab(
+  key: string,
+  url: string,
+  windowId: number | undefined,
+  signal: AbortSignal,
+): Promise<IndeedFields> {
+  let tabId: number | undefined;
   try {
     ({ id: tabId } = await chrome.tabs.create({ active: false, url, windowId }));
     const until = Date.now() + 7_000;
-    while (!signal.aborted && Date.now() < until) {
+    while (!signal.aborted && Date.now() < until && tabId !== undefined) {
       const tab = await chrome.tabs.get(tabId);
       if (tab.status === "complete" && matchingPostingUrl(key, tab.url)) {
         const [entry] = await chrome.scripting.executeScript({
@@ -162,9 +208,12 @@ async function readPostingTab(key, url, windowId, signal) {
   return {};
 }
 
-export async function loadIndeedPostingDetails(jobs, windowId) {
-  const details = new Map();
-  const urls = new Map();
+export async function loadIndeedPostingDetails(
+  jobs: IndeedPostingJob[],
+  windowId?: number,
+): Promise<Map<string, IndeedFields>> {
+  const details = new Map<string, IndeedFields>();
+  const urls = new Map<string, { url: string; needsLocation?: boolean }>();
   for (const { jobKey, jobUrl, needsLocation } of jobs) {
     if (typeof jobKey !== "string" || !jobKeyPattern.test(jobKey)) continue;
     const key = jobKey.toLowerCase();
@@ -173,9 +222,10 @@ export async function loadIndeedPostingDetails(jobs, windowId) {
   }
   const queue = urls.entries();
   const deadline = AbortSignal.timeout(24_000);
-  const hasDetails = ({ employmentType, salary, location }) => Boolean(employmentType || salary || location);
-  const blockedOrigins = new Map();
-  async function fetchForSync(key, url) {
+  const hasDetails = ({ employmentType, salary, location }: IndeedFields) =>
+    Boolean(employmentType || salary || location);
+  const blockedOrigins = new Map<string, number>();
+  async function fetchForSync(key: string, url: string): Promise<PostingResult> {
     const origin = new URL(url).origin;
     const status = blockedOrigins.get(origin);
     if (status) return { fields: {}, status };
@@ -191,13 +241,13 @@ export async function loadIndeedPostingDetails(jobs, windowId) {
         const { fields } = primary;
         const alternate = url.startsWith("https://id.") ? "www" : "id";
         const tryAlternate = !primary.status && (!hasDetails(fields) || (needsLocation && !fields.location));
-        const second =
+        const second: PostingResult =
           tryAlternate && !deadline.aborted
             ? await fetchForSync(key, "https://" + alternate + ".indeed.com/viewjob?jk=" + key)
             : { fields: {} };
         const blocked = primary.status === 403 || second.status === 403;
         const throttled = primary.status === 429 || second.status === 429;
-        const fromTab =
+        const fromTab: IndeedFields =
           blocked && !throttled && !deadline.aborted ? await readPostingTab(key, url, windowId, deadline) : {};
         const result = {
           employmentType: fields.employmentType || second.fields.employmentType || fromTab.employmentType,

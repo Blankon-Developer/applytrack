@@ -3,7 +3,7 @@
 // only if nothing changed meanwhile.
 import { readVault } from "../vault/storage.ts";
 import { fetchKalibrrPostingLocation } from "../job-boards/history/kalibrr.ts";
-import { loadIndeedCaptureDetails } from "../job-boards/history/indeed-posting.mjs";
+import { loadIndeedCaptureDetails } from "../job-boards/history/indeed-posting.ts";
 import { loadJobStreetPostingDetails } from "../job-boards/history/jobstreet-posting.ts";
 import { hasAccess, postingId } from "../job-boards/platforms.ts";
 import { activeSession, openData, saveData, serialize } from "./vault-session.mjs";

@@ -1,6 +1,6 @@
 // Syncing application history from a job board tab, and retrying a sync that could not read the board.
 import { readVault } from "../vault/storage.ts";
-import { loadIndeedPostingDetails } from "../job-boards/history/indeed-posting.mjs";
+import { loadIndeedPostingDetails } from "../job-boards/history/indeed-posting.ts";
 import { enrichJobStreetRows } from "../job-boards/history/jobstreet-posting.ts";
 import { readBoardHistory } from "../job-boards/history/index.ts";
 import {
