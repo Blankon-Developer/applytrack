@@ -1,15 +1,21 @@
 import { request } from "./data.ts";
 import { boards, platformForUrl } from "../job-boards/platforms.ts";
+import type { PlatformName } from "../job-boards/parsers/platform.ts";
+import type { VaultData } from "../applications/types.ts";
+import type { SyncResult } from "../background/board-sync.ts";
 
-const $ = (id) => document.getElementById(id);
+// The popup's elements are all in popup.html.
+const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
+const button = (id: string) => $<HTMLButtonElement>(id);
+const field = (id: string) => $<HTMLInputElement>(id);
 const themeKey = "applytrack-theme";
 const clearKey = "applytrack-popup-clear";
-let tab;
-let platform;
+let tab: chrome.tabs.Tab | undefined;
+let platform: PlatformName | undefined;
 let configured = false;
 let unlocked = false;
 
-function status(message, tone = "") {
+function status(message: string, tone = "") {
   $("status").className = "status " + tone;
   $("status").textContent = message;
 }
@@ -25,7 +31,7 @@ async function dashboard(path = "dashboard.html") {
   window.close();
 }
 
-function entry(label, detail, button, badge) {
+function entry(label: string, detail: string, onOpen?: () => void, badge?: string) {
   const row = document.createElement("li");
   const text = document.createElement("div");
   text.className = "act-top";
@@ -42,12 +48,12 @@ function entry(label, detail, button, badge) {
     text.append(indicator);
   }
   row.append(text, date);
-  if (button) {
+  if (onOpen) {
     row.className = "clickable";
     row.tabIndex = 0;
-    row.addEventListener("click", button);
+    row.addEventListener("click", onOpen);
     row.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") button();
+      if (event.key === "Enter") onOpen();
     });
   }
   return row;
@@ -57,7 +63,7 @@ async function render() {
   const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
   tab = active;
   platform = platformForUrl(tab?.url);
-  const state = await request("status");
+  const state = await request<{ configured: boolean; unlocked: boolean }>("status");
   ({ configured, unlocked } = state);
   $("authLoggedOut").hidden = unlocked;
   $("authLoggedIn").hidden = !unlocked;
@@ -69,24 +75,24 @@ async function render() {
   $("tabPill").textContent = platform ? "Supported" : "Manual capture";
   $("tabPill").classList.toggle("ready", Boolean(platform));
   $("tabDot").classList.toggle("ready", Boolean(platform));
-  $("sync").disabled = !unlocked || !platform;
-  $("sync").textContent = platform ? "Sync " + platform : "Sync applications";
-  $("capture").disabled = true;
-  if (unlocked && Number.isInteger(tab?.id)) {
+  button("sync").disabled = !unlocked || !platform;
+  button("sync").textContent = platform ? "Sync " + platform : "Sync applications";
+  button("capture").disabled = true;
+  if (unlocked && tab?.id !== undefined && Number.isInteger(tab.id)) {
     await chrome.sidePanel.setOptions({ tabId: tab.id, path: "capture-panel.html?tabId=" + tab.id, enabled: true });
-    $("capture").disabled = false;
+    button("capture").disabled = false;
   }
-  $("autoCaptureToggle").disabled = !unlocked || !platform;
+  field("autoCaptureToggle").disabled = !unlocked || !platform;
 
   const list = $("activity");
   list.replaceChildren();
   $("clearActivity").hidden = true;
-  $("autoCaptureToggle").checked = false;
+  field("autoCaptureToggle").checked = false;
   if (!unlocked) {
     list.append(entry("Unlock ApplyTrack to see activity.", ""));
     return;
   }
-  const data = await request("read");
+  const data = await request<VaultData>("read");
   const since = Number(localStorage.getItem(clearKey) ?? 0);
   const recent = data.applications
     .filter((app) => Date.parse(app.updatedAt) > since)
@@ -94,7 +100,7 @@ async function render() {
     .slice(0, 5);
   if (platform) {
     const access = await chrome.permissions.contains({ origins: boards[platform] });
-    $("autoCaptureToggle").checked = access && data.settings.autoCapture?.[platform] === true;
+    field("autoCaptureToggle").checked = access && data.settings.autoCapture?.[platform] === true;
   }
   $("clearActivity").hidden = recent.length === 0;
   for (const app of recent)
@@ -115,12 +121,12 @@ async function render() {
   if (!recent.length) list.append(entry("No recent activity.", ""));
 }
 
-function bind(id, event, handler) {
+function bind(id: string, event: string, handler: (event: Event) => unknown) {
   $(id).addEventListener(event, async (action) => {
     try {
       await handler(action);
     } catch (error) {
-      status(error.message ?? "Could not complete the action.", "error");
+      status((error as Error).message ?? "Could not complete the action.", "error");
     }
   });
 }
@@ -133,13 +139,13 @@ bind("options", "click", () => dashboard("dashboard.html#/settings"));
 bind("open", "click", () => dashboard());
 bind("setup", "click", () => dashboard("vault.html"));
 bind("recover", "click", () => dashboard("vault.html?recover"));
-function showLoginPassword(visible) {
-  $("authPassword").type = visible ? "text" : "password";
+function showLoginPassword(visible: boolean) {
+  field("authPassword").type = visible ? "text" : "password";
   const toggle = $("authPasswordToggle");
   toggle.setAttribute("aria-label", visible ? "Hide local password" : "Show local password");
   toggle.setAttribute("aria-pressed", String(visible));
 }
-bind("authPasswordToggle", "click", () => showLoginPassword($("authPassword").type === "password"));
+bind("authPasswordToggle", "click", () => showLoginPassword(field("authPassword").type === "password"));
 bind("authLogout", "click", async () => {
   await request("lock");
   await render();
@@ -147,34 +153,35 @@ bind("authLogout", "click", async () => {
 });
 bind("passwordForm", "submit", async (event) => {
   event.preventDefault();
-  await request("unlock", { password: $("authPassword").value });
-  $("authPassword").value = "";
+  await request("unlock", { password: field("authPassword").value });
+  field("authPassword").value = "";
   showLoginPassword(false);
   await render();
   status("ApplyTrack is unlocked.", "ok");
 });
 bind("autoCaptureToggle", "change", async (event) => {
-  const enabled = event.target.checked;
+  const toggle = event.target as HTMLInputElement;
+  const enabled = toggle.checked;
   try {
-    if (enabled && !(await chrome.permissions.request({ origins: boards[platform] }))) {
+    if (enabled && !(await chrome.permissions.request({ origins: boards[platform as PlatformName] }))) {
       throw new Error("Site access was not granted.");
     }
     await request("register-boards");
     await request("auto-capture", { platform, enabled });
     status(enabled ? "Refresh the job board tab to start auto-capture." : "Auto-capture paused.", "ok");
   } catch (error) {
-    event.target.checked = !enabled;
+    toggle.checked = !enabled;
     throw error;
   }
 });
 bind("sync", "click", async () => {
-  $("sync").disabled = true;
+  button("sync").disabled = true;
   try {
-    if (!(await chrome.permissions.request({ origins: boards[platform] })))
+    if (!(await chrome.permissions.request({ origins: boards[platform as PlatformName] })))
       throw new Error("Site access was not granted.");
     status("Syncing " + platform + "…");
-    const summary = await request("sync-board", { platform, tabId: tab.id, retryOnVisit: true });
-    if (summary.pending) {
+    const summary = await request<SyncResult>("sync-board", { platform, tabId: tab!.id, retryOnVisit: true });
+    if ("pending" in summary) {
       status(summary.reason + " Sync will retry when you return to this job board with ApplyTrack unlocked.");
       return;
     }
@@ -193,16 +200,16 @@ bind("sync", "click", async () => {
       "ok",
     );
   } finally {
-    $("sync").disabled = !unlocked || !platform;
+    button("sync").disabled = !unlocked || !platform;
   }
 });
 bind("capture", "click", async () => {
-  $("capture").disabled = true;
+  button("capture").disabled = true;
   try {
-    await chrome.sidePanel.open({ tabId: tab.id });
+    await chrome.sidePanel.open({ tabId: tab!.id as number });
     window.close();
   } finally {
-    $("capture").disabled = !unlocked;
+    button("capture").disabled = !unlocked;
   }
 });
 bind("clearActivity", "click", async () => {
@@ -211,7 +218,7 @@ bind("clearActivity", "click", async () => {
 });
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === "vault-changed" && ["lock", "unlock"].includes(message.kind))
-    void render().catch((error) => status(error.message, "error"));
+    void render().catch((error: Error) => status(error.message, "error"));
 });
 theme();
-void render().catch((error) => status(error.message, "error"));
+void render().catch((error: Error) => status(error.message, "error"));
