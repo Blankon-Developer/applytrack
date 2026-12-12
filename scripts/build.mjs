@@ -41,7 +41,7 @@ try {
 
   // Every content script is bundled on its own; scripts that run together share data through globalThis.
   const contentScripts = (await readdir(join(source, "job-boards", "content")))
-    .filter((name) => name.endsWith(".js"))
+    .filter((name) => /\.[jt]s$/.test(name))
     .map((name) => "src/job-boards/content/" + name);
   const bundleOptions = {
     absWorkingDir: root,
