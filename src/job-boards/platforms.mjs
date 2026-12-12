@@ -6,6 +6,11 @@
   Kalibrr: ["https://*.kalibrr.com/*", "https://*.kalibrr.id/*"],
 };
 
+// Whether the user granted ApplyTrack access to every site of this job board.
+export async function hasAccess(platform) {
+  return Object.hasOwn(boards, platform) && (await chrome.permissions.contains({ origins: boards[platform] }));
+}
+
 export function platformForUrl(value) {
   try {
     const url = new URL(value);

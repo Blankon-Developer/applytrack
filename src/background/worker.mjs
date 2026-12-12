@@ -49,6 +49,7 @@ import { findRecentGlintsApplication, findGlintsSubmittedApplication } from "../
 import { applyPlatformRows } from "../job-boards/platform-sync.mjs";
 import {
   boards,
+  hasAccess,
   indeedMyJobs,
   linkedInStage,
   platformForUrl,
@@ -254,10 +255,6 @@ export async function readGlintsCaptureDetails(jobId, title, company, appliedAt,
     ...(job.shouldShowSalary === false ? { salary: "" } : salary ? { salary } : {}),
     jobUrl: "https://glints.com/id/jobs/" + job.id.toLowerCase(),
   };
-}
-
-async function hasAccess(platform) {
-  return Object.hasOwn(boards, platform) && (await chrome.permissions.contains({ origins: boards[platform] }));
 }
 
 async function readIndeedDetails(key) {
