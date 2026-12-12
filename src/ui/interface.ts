@@ -1,32 +1,42 @@
 import { recoveryCode } from "../vault/crypto.ts";
 import { readBackupFile } from "../vault/backup-file.ts";
 
-const root = document.querySelector("#app");
+// The vault page (vault.html): create, unlock, recover or delete the local vault. Built without React.
+
+/** Attributes for element(): "on…" names add event listeners; true sets an empty attribute; false or undefined skips it. */
+type Attributes = Record<string, string | number | boolean | undefined | ((event: Event) => void)>;
+type Child = Node | string | null | undefined | false;
+
+const root = document.querySelector("#app") as HTMLElement;
 const params = new URLSearchParams(location.search);
 const nextRoute = params.has("settings") ? "/settings" : params.get("next");
 const dashboardTarget =
   nextRoute?.startsWith("/") && !nextRoute.startsWith("//") ? "dashboard.html#" + nextRoute : "dashboard.html";
-let notice;
+let notice: HTMLElement | undefined;
 
-function element(tag, attributes = {}, ...children) {
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attributes: Attributes = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) {
-    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-    else if (value !== undefined && value !== false) node.setAttribute(name, value === true ? "" : value);
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value as EventListener);
+    else if (value !== undefined && value !== false) node.setAttribute(name, value === true ? "" : String(value));
   }
-  node.append(...children.filter((child) => child != null && child !== false));
+  node.append(...children.filter((child): child is Node | string => child != null && child !== false));
   return node;
 }
 
-function button(label, handler, style, submit = false) {
+function button(label: string, handler: ((event: Event) => void) | undefined, style?: string, submit = false) {
   return element("button", { type: submit ? "submit" : "button", class: style, onclick: handler }, label);
 }
 
-function action(label, handler, style) {
+function action(label: string, handler: () => Promise<unknown>, style?: string) {
   return button(
     label,
     async (event) => {
-      const target = event.currentTarget;
+      const target = event.currentTarget as HTMLButtonElement;
       target.disabled = true;
       try {
         await handler();
@@ -40,32 +50,32 @@ function action(label, handler, style) {
   );
 }
 
-async function request(action, input) {
+async function request<T = unknown>(action: string, input?: Record<string, unknown>): Promise<T> {
   const response = await chrome.runtime.sendMessage({ type: "vault-request", action, input });
   if (!response?.ok) throw new Error(response?.error ?? "ApplyTrack could not complete the request. Try again.");
   return response.value;
 }
 
-function showError(error) {
-  if (notice) notice.textContent = error.message ?? String(error);
+function showError(error: unknown) {
+  if (notice) notice.textContent = (error as Error).message ?? String(error);
 }
 
-function reportError(error, output) {
+function reportError(error: unknown, output: HTMLElement) {
   output.className = "error";
-  output.textContent = error.message ?? String(error);
+  output.textContent = (error as Error).message ?? String(error);
 }
 
-function label(text, control, classes) {
+function label(text: string, control: Node, classes?: string) {
   return element("label", { class: classes }, element("span", {}, text), control);
 }
 
-function input(name, attributes = {}) {
+function input(name: string, attributes: Attributes = {}) {
   const control = element("input", { name, ...attributes });
-  if (attributes.value !== undefined) control.value = attributes.value;
+  if (attributes.value !== undefined) control.value = attributes.value as string;
   return control;
 }
 
-function eyeIcon(hidden) {
+function eyeIcon(hidden: boolean) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   for (const [name, value] of Object.entries({
     viewBox: "0 0 24 24",
@@ -94,7 +104,7 @@ function eyeIcon(hidden) {
   return svg;
 }
 
-function password(name, title, fresh = false) {
+function password(name: string, title: string, fresh = false) {
   const control = input(name, {
     id: `password-${name}`,
     type: "password",
@@ -126,7 +136,7 @@ function password(name, title, fresh = false) {
   );
 }
 
-function form(fields, submitLabel, onSubmit, cancel) {
+function form(fields: Node[], submitLabel: string, onSubmit: (fields: FormData) => Promise<void>, cancel?: () => void) {
   const errorBox = element("p", { class: "error", role: "alert" });
   const submit = button(submitLabel, undefined, "primary", true);
   const node = element(
@@ -154,7 +164,7 @@ function form(fields, submitLabel, onSubmit, cancel) {
 const brand = () =>
   element("div", { class: "brand" }, element("img", { src: "icons/icon48.png", alt: "" }), "ApplyTrack Local");
 
-function page(title, description, content) {
+function page(title: string, description: string, content: Node[]) {
   notice = element("p", { class: "error", role: "alert" });
   root.replaceChildren(
     element(
@@ -169,13 +179,13 @@ function page(title, description, content) {
   );
 }
 
-function checkPasswords(fields) {
+function checkPasswords(fields: FormData) {
   const value = fields.get("password");
   if (value !== fields.get("confirmation")) throw new Error("The passwords do not match.");
   return value;
 }
 
-function showCode(code) {
+function showCode(code: string) {
   return element(
     "div",
     { class: "stack" },
@@ -219,7 +229,7 @@ function showSetup(restoring = false) {
             password,
             code,
             ...(restoring && {
-              backup: await readBackupFile(fields.get("file")),
+              backup: await readBackupFile(fields.get("file") as File | null),
               passphrase: fields.get("passphrase"),
             }),
           });
@@ -229,7 +239,7 @@ function showSetup(restoring = false) {
       button(restoring ? "Create an empty vault" : "Restore from backup", () => showSetup(!restoring)),
     ],
   );
-  if (restoring) root.querySelector('input[name="passphrase"]').required = false;
+  if (restoring) (root.querySelector('input[name="passphrase"]') as HTMLInputElement).required = false;
 }
 
 function showUnlock() {
@@ -287,7 +297,7 @@ function showReset() {
 
 async function render() {
   try {
-    const state = await request("status");
+    const state = await request<{ configured: boolean; unlocked: boolean }>("status");
     if (state.unlocked) location.replace(dashboardTarget);
     else if (!state.configured) showSetup();
     else if (params.has("recover")) {
@@ -296,7 +306,7 @@ async function render() {
       showRecovery();
     } else showUnlock();
   } catch (error) {
-    page("ApplyTrack could not open", error.message, [button("Try again", () => void render())]);
+    page("ApplyTrack could not open", (error as Error).message, [button("Try again", () => void render())]);
   } finally {
     root.removeAttribute("aria-busy");
   }
