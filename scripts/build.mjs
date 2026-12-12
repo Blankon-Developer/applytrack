@@ -33,13 +33,16 @@ try {
     copy("manifest.json"),
     cp(join(root, "LICENSE"), join(staging, "LICENSE")),
     copy("assets/icons", "icons"),
-    copy("job-boards/content", "adapters"),
     ...["dashboard.html", "popup.html", "capture-panel.html", "vault.html", "style.css"].map((name) =>
       copy("ui/" + name, name),
     ),
     ...["inter-latin.woff2", "inter-OFL.txt"].map((name) => copy("assets/" + name, "ui/" + name)),
   ]);
 
+  // Every content script is bundled on its own; scripts that run together share data through globalThis.
+  const contentScripts = (await readdir(join(source, "job-boards", "content")))
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => "src/job-boards/content/" + name);
   const bundleOptions = {
     absWorkingDir: root,
     bundle: true,
@@ -51,7 +54,7 @@ try {
     build({
       ...bundleOptions,
       format: "iife",
-      entryPoints: ["src/job-boards/content/content.js", "src/job-boards/content/jobstreet.js"],
+      entryPoints: contentScripts,
       outdir: join(staging, "adapters"),
     }),
     build({
