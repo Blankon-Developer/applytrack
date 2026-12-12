@@ -1,23 +1,10 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTheme } from "@/ui/components/theme/theme-provider";
 
 const LIGHT_COLORS = ["#3B82F6", "#6366F1", "#8B5CF6", "#0EA5E9", "#10B981", "#F59E0B"];
 const DARK_COLORS = ["#60A5FA", "#818CF8", "#A78BFA", "#22D3EE", "#34D399", "#FBBF24"];
 
-export function PlatformChart({
-  data,
-}: {
-  data: { platform: string; interviewRate: number; applications: number }[];
-}) {
+export function PlatformChart({ data }: { data: { platform: string; interviewRate: number; applications: number }[] }) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const palette = isDark ? DARK_COLORS : LIGHT_COLORS;

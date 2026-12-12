@@ -36,37 +36,18 @@ export function StatCard({
   delta?: { value: string; positive?: boolean };
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border p-5 transition duration-150 hover:-translate-y-0.5",
-        TONE_CLASS[tone],
-      )}
-    >
+    <div className={cn("rounded-2xl border p-5 transition duration-150 hover:-translate-y-0.5", TONE_CLASS[tone])}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">
-          {label}
-        </p>
+        <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">{label}</p>
         {icon && (
-          <span
-            className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl",
-              ICON_TONE_CLASS[tone],
-            )}
-          >
+          <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl", ICON_TONE_CLASS[tone])}>
             {icon}
           </span>
         )}
       </div>
 
       <div className="mt-3 flex items-baseline justify-between gap-2">
-        <p
-          className={cn(
-            "text-[1.85rem] leading-none font-bold tracking-tight tabular-nums",
-            accent,
-          )}
-        >
-          {value}
-        </p>
+        <p className={cn("text-[1.85rem] leading-none font-bold tracking-tight tabular-nums", accent)}>{value}</p>
         {delta && (
           <span
             className={cn(
@@ -81,9 +62,7 @@ export function StatCard({
         )}
       </div>
 
-      {hint && (
-        <p className="mt-2 text-xs text-slate-600/90 dark:text-zinc-400">{hint}</p>
-      )}
+      {hint && <p className="mt-2 text-xs text-slate-600/90 dark:text-zinc-400">{hint}</p>}
     </div>
   );
 }
@@ -107,9 +86,7 @@ export function EmptyState({
         </div>
       )}
       <h3 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-zinc-400">
-        {description}
-      </p>
+      <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-zinc-400">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -127,14 +104,8 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl leading-tight font-bold tracking-tight text-[#1C1C1C] dark:text-white">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-            {description}
-          </p>
-        )}
+        <h1 className="text-2xl leading-tight font-bold tracking-tight text-[#1C1C1C] dark:text-white">{title}</h1>
+        {description && <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

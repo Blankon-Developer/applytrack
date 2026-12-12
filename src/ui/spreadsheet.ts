@@ -22,26 +22,36 @@ const columns = [
   { key: "id", header: "Application ID", width: 38 },
 ] as const;
 
-type Column = typeof columns[number]["key"];
+type Column = (typeof columns)[number]["key"];
 const keyFor = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-const headers = new Map<string, Column>(columns.flatMap(({ key, header }) => [[keyFor(key), key], [keyFor(header), key]]));
+const headers = new Map<string, Column>(
+  columns.flatMap(({ key, header }) => [
+    [keyFor(key), key],
+    [keyFor(header), key],
+  ]),
+);
 const statusNames = new Map<string, ApplicationStatus>(
-  Object.entries(STATUS_LABEL).flatMap(([key, label]) =>
-    [[keyFor(key), key as ApplicationStatus], [keyFor(label), key as ApplicationStatus]]),
+  Object.entries(STATUS_LABEL).flatMap(([key, label]) => [
+    [keyFor(key), key as ApplicationStatus],
+    [keyFor(label), key as ApplicationStatus],
+  ]),
 );
 
 export function writeApplicationsWorkbook(applications: ApplicationRecord[]) {
   const rows: SheetData = [columns.map(({ header }) => ({ value: header, fontWeight: "bold" }))];
   for (const application of applications) {
-    rows.push(columns.map(({ key }) => {
-      if (key === "status") return STATUS_LABEL[application.status];
-      // Store the UTC timestamp as text so an Excel serial date cannot round it.
-      if (key === "appliedAt") return application.appliedAtUnknown ? null : application.appliedAt;
-      return application[key];
-    }));
+    rows.push(
+      columns.map(({ key }) => {
+        if (key === "status") return STATUS_LABEL[application.status];
+        // Store the UTC timestamp as text so an Excel serial date cannot round it.
+        if (key === "appliedAt") return application.appliedAtUnknown ? null : application.appliedAt;
+        return application[key];
+      }),
+    );
   }
   return writeWorkbook(rows, {
-    sheet: "Applications", stickyRowsCount: 1,
+    sheet: "Applications",
+    stickyRowsCount: 1,
     columns: columns.map(({ width }) => ({ width })),
   }).toBlob();
 }
@@ -57,8 +67,7 @@ function asDate(value: CellValue | null) {
   const text = typeof value === "string" ? value.trim() : "";
   if (typeof value === "string" && !text) return undefined;
   const date = value instanceof Date ? value : /^\d{4}-\d{2}-\d{2}(?:T.+)?$/.test(text) ? new Date(text) : null;
-  if (!date || !Number.isFinite(date.getTime()) ||
-    (text.length === 10 && !date.toISOString().startsWith(text))) {
+  if (!date || !Number.isFinite(date.getTime()) || (text.length === 10 && !date.toISOString().startsWith(text))) {
     throw new Error("Use an Excel date or YYYY-MM-DD for Applied Date.");
   }
   return date.toISOString();
@@ -86,7 +95,9 @@ export async function readApplicationsWorkbook(buffer: ArrayBuffer) {
     indexes.set(key, index);
   });
   if (!sheet || !indexes.has("jobTitle") || !indexes.has("companyName") || !indexes.has("platform")) {
-    throw new Error("Row 1 must contain Job Title, Company, and Platform columns. Use an ApplyTrack export as a template.");
+    throw new Error(
+      "Row 1 must contain Job Title, Company, and Platform columns. Use an ApplyTrack export as a template.",
+    );
   }
   if (data.length > 20000) throw new Error("Choose a workbook with up to 20,000 applications.");
 
@@ -94,26 +105,41 @@ export async function readApplicationsWorkbook(buffer: ArrayBuffer) {
     const rowNumber = index + 2;
     const read = (key: Column) => {
       const column = indexes.get(key);
-      return column === undefined ? null : row[column] ?? null;
+      return column === undefined ? null : (row[column] ?? null);
     };
-    if ([...indexes.values()].every((index) => {
-      const value = row[index];
-      return value == null || (typeof value === "string" && !value.trim());
-    })) return [];
+    if (
+      [...indexes.values()].every((index) => {
+        const value = row[index];
+        return value == null || (typeof value === "string" && !value.trim());
+      })
+    )
+      return [];
     const text = (key: Column) => asText(read(key), key);
     try {
       const rawStatus = text("status");
       const status = rawStatus ? statusNames.get(keyFor(rawStatus)) : "APPLIED";
       if (!status) throw new Error("Choose a valid application status.");
-      return [{
-        rowNumber, id: text("id"), jobTitle: text("jobTitle"), companyName: text("companyName"),
-        platform: text("platform"), status, appliedAt: asDate(read("appliedAt")),
-        location: text("location"), companyLocation: text("companyLocation"),
-        employmentType: text("employmentType"), salary: text("salary"),
-        jobUrl: text("jobUrl"), notes: text("notes"), jobFlag: text("jobFlag"),
-        jobClosed: asFlag(read("jobClosed")), archived: asFlag(read("archived")),
-        appliedAtApproximate: asFlag(read("appliedAtApproximate")),
-      }];
+      return [
+        {
+          rowNumber,
+          id: text("id"),
+          jobTitle: text("jobTitle"),
+          companyName: text("companyName"),
+          platform: text("platform"),
+          status,
+          appliedAt: asDate(read("appliedAt")),
+          location: text("location"),
+          companyLocation: text("companyLocation"),
+          employmentType: text("employmentType"),
+          salary: text("salary"),
+          jobUrl: text("jobUrl"),
+          notes: text("notes"),
+          jobFlag: text("jobFlag"),
+          jobClosed: asFlag(read("jobClosed")),
+          archived: asFlag(read("archived")),
+          appliedAtApproximate: asFlag(read("appliedAtApproximate")),
+        },
+      ];
     } catch (error) {
       throw new Error("Row " + rowNumber + ": " + (error instanceof Error ? error.message : "Invalid cell."));
     }

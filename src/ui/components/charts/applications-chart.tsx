@@ -1,13 +1,4 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MonthlyPoint } from "@/analytics/metrics";
 import { useTheme } from "@/ui/components/theme/theme-provider";
 
@@ -32,12 +23,7 @@ export function ApplicationsChart({ data }: { data: MonthlyPoint[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} barGap={6} barCategoryGap="24%">
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-          <XAxis
-            dataKey="month"
-            tickLine={false}
-            axisLine={false}
-            tick={{ fill: tickColor, fontSize: 11 }}
-          />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: tickColor, fontSize: 11 }} />
           <YAxis
             allowDecimals={false}
             tickLine={false}
@@ -49,11 +35,7 @@ export function ApplicationsChart({ data }: { data: MonthlyPoint[] }) {
             cursor={{ fill: isDark ? "rgba(255,255,255,0.03)" : "rgba(15,23,42,0.03)" }}
             contentStyle={tooltipStyle}
           />
-          <Legend
-            iconType="circle"
-            iconSize={8}
-            wrapperStyle={{ fontSize: 12, color: tickColor }}
-          />
+          <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: tickColor }} />
           <Bar
             dataKey="applications"
             name="Applications"

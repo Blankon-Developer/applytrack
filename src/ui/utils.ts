@@ -31,7 +31,8 @@ export function formatAppliedDate(
 ) {
   if (application.appliedAtUnknown) return "Date unavailable";
   return includeTime && application.platform !== "LinkedIn"
-    ? formatDateTime(application.appliedAt) : formatDate(application.appliedAt);
+    ? formatDateTime(application.appliedAt)
+    : formatDate(application.appliedAt);
 }
 
 export function toPercent(value: number) {

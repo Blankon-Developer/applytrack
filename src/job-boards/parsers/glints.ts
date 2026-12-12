@@ -1,25 +1,15 @@
 /**
- * Glints HAR parser.
+ * Normalizes Glints API responses read in the signed-in browser session into
+ * application candidates. Pure functions only — no network, no storage.
  *
- * Extracts the user's submitted applications from a HAR file captured on the
- * "My Applications" page (glints.com). Pure functions only — no network, no
- * database, so this can be unit tested standalone.
- *
- * HAR responses used (all authenticated glints.com endpoints):
- *  - POST /api/graphql?op=getApplications  → list incl. job, salaries,
- *    hierarchical location and company (name/brandName)
+ * Responses used (all authenticated glints.com endpoints):
  *  - GET  /api/me/applications?include=Job → list (job without company)
  *  - GET  /api/me/applications/{id}?…includeApplicationStatusTracking=true
  *      → per-application status timeline (status + date + message)
  *  - GET  /api/companies?…where={"id":{"$in":[…]}} → company names + location
  */
 
-import type { ApplicationStatus } from "@/applications/status";
-import {
-  mapPlatformStatus,
-  type PlatformApplicationCandidate,
-  type PlatformStatusEvent,
-} from "./platform.ts";
+import { type PlatformApplicationCandidate, type PlatformStatusEvent } from "./platform.ts";
 
 /* ------------------------------------------------------------------ types */
 
@@ -27,16 +17,9 @@ import {
  * Normalized application candidate ready for the sync service (platform set
  * to "Glints" by every parser here).
  */
-export type GlintsApplicationCandidate = PlatformApplicationCandidate;
+type GlintsApplicationCandidate = PlatformApplicationCandidate;
 
 /* ------------------------------------------------- status / value mapping */
-
-/** Glints status map — defined in the shared platform module. */
-export { GLINTS_STATUS_MAP } from "./platform.ts";
-
-export function mapGlintsStatus(status?: string | null): ApplicationStatus {
-  return mapPlatformStatus("Glints", status);
-}
 
 /** Rough progression rank, used to merge conflicting views of one apply. */
 const GLINTS_STATUS_RANK: Record<string, number> = {
@@ -62,9 +45,7 @@ function mapEmploymentType(raw?: string | null): string | undefined {
   return raw ? EMPLOYMENT_TYPE_MAP[raw.toUpperCase()] : undefined;
 }
 
-function formatSalary(
-  salaries?: RawSalary[],
-): string | undefined {
+function formatSalary(salaries?: RawSalary[]): string | undefined {
   const first = (salaries ?? [])
     .filter((s) => typeof s.minAmount === "number" || typeof s.maxAmount === "number")
     .sort((a, b) => (a.minAmount ?? 0) - (b.minAmount ?? 0))[0];
@@ -85,10 +66,7 @@ function formatSalary(
  * (district → city → province → country); Glints levels: 1 country,
  * 2 province, 3 city, 4 district.
  */
-function mapLocation(
-  location?: RawLocation | null,
-  country?: string | null,
-): string | undefined {
+function mapLocation(location?: RawLocation | null, country?: string | null): string | undefined {
   if (!location) return country ?? undefined;
   const parents = location.parents ?? [];
   const name = (row?: { name?: string | null; defaultName?: string | null }) => {
@@ -103,7 +81,7 @@ function mapLocation(
 }
 
 /** Canonical public job URL derived from the job UUID. */
-export function glintsJobUrl(jobId: string): string {
+function glintsJobUrl(jobId: string): string {
   return `https://glints.com/id/jobs/${jobId}`;
 }
 
@@ -122,22 +100,6 @@ type RawLocation = {
   level?: number | null;
   parents?: Array<{ name?: string | null; defaultName?: string | null; level?: number | null }>;
 };
-
-type HarEntry = {
-  request: {
-    method?: string;
-    url: string;
-    headers?: Array<{ name: string; value: string }>;
-    cookies?: Array<{ name: string; value: string }>;
-    postData?: { text?: string };
-  };
-  response: {
-    status?: number;
-    content?: { mimeType?: string; encoding?: string; text?: string };
-  };
-};
-
-type Har = { log?: { entries?: HarEntry[] } };
 
 // Shapes sliced out of the Glints API payloads. IDs are UUIDs.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -177,8 +139,8 @@ type RawApplication = {
   status?: string | null;
   source?: string | null;
   JobId?: string | null;
-  job?: RawJob | null;               // GraphQL shape
-  links?: { job?: RawJob | null };   // REST shape
+  job?: RawJob | null; // GraphQL shape
+  links?: { job?: RawJob | null }; // REST shape
   applicationStatusTracking?: Array<{
     status?: string | null;
     createdAt?: string | null;
@@ -199,21 +161,6 @@ type ParsedJson = { data?: unknown };
 
 /* -------------------------------------------------------------- extraction */
 
-function decodeEntry(entry: HarEntry): unknown | undefined {
-  const content = entry.response.content;
-  if (!content?.text) return undefined;
-  const mime = content.mimeType ?? "";
-  if (mime && !/json/i.test(mime)) return undefined;
-  try {
-    if (content.encoding === "base64") {
-      return JSON.parse(Buffer.from(content.text, "base64").toString("utf8"));
-    }
-    return JSON.parse(content.text);
-  } catch {
-    return undefined;
-  }
-}
-
 function isUuid(v?: string | null): v is string {
   return typeof v === "string" && UUID_RE.test(v);
 }
@@ -231,10 +178,7 @@ function collectCompanies(json: unknown, bucket: CompanyLookup) {
   }
 }
 
-function normalizeApplication(
-  raw: RawApplication,
-  companies: CompanyLookup,
-): GlintsApplicationCandidate | undefined {
+function normalizeApplication(raw: RawApplication, companies: CompanyLookup): GlintsApplicationCandidate | undefined {
   const externalId = raw.id;
   const job = raw.job ?? raw.links?.job ?? undefined;
   if (!isUuid(externalId) || !isUuid(job?.id) || !raw.createdAt) return undefined;
@@ -243,12 +187,13 @@ function normalizeApplication(
   // the separately-fetched /api/companies payloads.
   const inlineCompany = job!.company ?? job!.links?.company;
   const linkedCompany = companies[job!.CompanyId || inlineCompany?.id || ""];
-  const company: CompanyInfo | undefined = inlineCompany || linkedCompany
-    ? {
-        name: inlineCompany?.brandName?.trim() || inlineCompany?.name?.trim() || linkedCompany?.name,
-        location: mapLocation(inlineCompany?.hierarchicalLocation) ?? linkedCompany?.location,
-      }
-    : undefined;
+  const company: CompanyInfo | undefined =
+    inlineCompany || linkedCompany
+      ? {
+          name: inlineCompany?.brandName?.trim() || inlineCompany?.name?.trim() || linkedCompany?.name,
+          location: mapLocation(inlineCompany?.hierarchicalLocation) ?? linkedCompany?.location,
+        }
+      : undefined;
   const jobLocation = job!.links?.city?.name || mapLocation(job!.location, job!.country?.name);
 
   let timeline: PlatformStatusEvent[] | undefined;
@@ -284,8 +229,7 @@ function normalizeApplication(
     // "Tidak lagi menerima lamaran" (status CLOSED) and the moderation flag
     // (e.g. VERIFIED_SCAM_FRAUD = "indikasi penipuan"). The application
     // status itself is unchanged by these.
-    jobClosed:
-      String(job!.status ?? "").toUpperCase() === "CLOSED" || Boolean(job!.closedAt),
+    jobClosed: String(job!.status ?? "").toUpperCase() === "CLOSED" || Boolean(job!.closedAt),
     jobClosedAt: job!.closedAt ? new Date(job!.closedAt) : null,
     jobFlag: job!.fraudReportFlag ?? null,
   };
@@ -338,8 +282,7 @@ function mergeCandidate(
 }
 
 /**
- * Shared dedupe/merge collector for raw Glints application payloads, used by
- * both the HAR parser and the live-pull client.
+ * Dedupe/merge collector for raw Glints application payloads.
  */
 export function createGlintsAggregator() {
   const companies: CompanyLookup = {};
@@ -351,9 +294,7 @@ export function createGlintsAggregator() {
       return Object.keys(companies).length;
     },
     get candidates(): GlintsApplicationCandidate[] {
-      return [...byId.values()].sort(
-        (a, b) => b.appliedAt.getTime() - a.appliedAt.getTime(),
-      );
+      return [...byId.values()].sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime());
     },
 
     /** Feed any raw JSON:API-style application list/rest/detail payload. */
@@ -391,60 +332,4 @@ export function createGlintsAggregator() {
   };
   void companiesSeen;
   return agg;
-}
-
-export type GlintsAggregator = ReturnType<typeof createGlintsAggregator>;
-
-/**
- * Parse a HAR (already JSON-parsed) into deduplicated candidates.
- * Details' status timelines override plain list statuses when available.
- */
-export function extractGlintsCandidates(har: unknown): {
-  candidates: GlintsApplicationCandidate[];
-  companiesFound: number;
-} {
-  const entries = ((har as Har | null)?.log?.entries ?? []) as HarEntry[];
-  const agg = createGlintsAggregator();
-
-  // Classify first, then absorb in dependency order: /api/companies payloads
-  // typically appear *after* the list entries that need them.
-  const appLists: unknown[] = [];
-  const details: unknown[] = [];
-  const jobDetails: unknown[] = [];
-
-  for (const entry of entries) {
-    const url = entry?.request?.url;
-    if (typeof url !== "string" || !entry.response) continue;
-    const isDetail = /\/api\/me\/applications\/[0-9a-f-]{36}/i.test(url);
-    const isCompanies = /\/api\/companies\b/i.test(url);
-    const isJobDetail = /\/api\/v2\/job\/[0-9a-f-]{36}(?:\?|$)/i.test(url);
-    const isList = url.includes("/api/me/applications") && !isDetail;
-    const isGraphQL = url.includes("/api/graphql") && url.includes("getApplications");
-    if (!isDetail && !isCompanies && !isList && !isGraphQL && !isJobDetail) continue;
-
-    const json = decodeEntry(entry) as
-      | (ParsedJson & { getApplications?: { data?: unknown } })
-      | undefined;
-    if (!json) continue;
-
-    if (isCompanies) {
-      agg.absorbCompanies(json);
-    } else if (isJobDetail) {
-      const data = (json as ParsedJson)?.data;
-      if (data) jobDetails.push(data);
-    } else if (isGraphQL) {
-      const graphQlBody = (json as { data?: { getApplications?: { data?: unknown } } }).data;
-      appLists.push(graphQlBody?.getApplications?.data);
-    } else if (isDetail) {
-      details.push((json as ParsedJson)?.data);
-    } else if (isList) {
-      appLists.push((json as ParsedJson)?.data);
-    }
-  }
-
-  for (const list of appLists) agg.takeApplications(list);
-  for (const data of details) if (data) agg.takeApplications([data]);
-  agg.absorbJobLocations(jobDetails);
-
-  return { candidates: agg.candidates, companiesFound: agg.companiesFound };
 }

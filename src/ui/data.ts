@@ -1,27 +1,17 @@
-﻿import type { Application, ApplicationRecord, ApplicationSortField, SortDirection } from "@/applications/types";
-import { progressPercent, type ApplicationStatus, type AutoStatusTarget } from "@/applications/status";
-import type { InsightReport } from "@/analytics/insight-rules";
-import { boards } from "@/job-boards/platforms.mjs";
+﻿import type {
+  Application,
+  ApplicationRecord,
+  ApplicationSortField,
+  ReminderRecord,
+  SortDirection,
+  VaultData,
+} from "../applications/types.ts";
+import { progressPercent, type ApplicationStatus, type AutoStatusTarget } from "../applications/status.ts";
+import { boards } from "../job-boards/platforms.ts";
 
-export type { ApplicationSortField, SortDirection } from "@/applications/types";
+export type { ApplicationSortField, SortDirection } from "../applications/types.ts";
 
-type ReminderStatus = "PENDING" | "DONE" | "DISMISSED";
-type ReminderRecord = {
-  id: string;
-  applicationId: string;
-  type: string;
-  message: string;
-  dueAt: string;
-  done: boolean;
-  status?: ReminderStatus;
-};
-
-type VaultData = {
-  applications: ApplicationRecord[];
-  reminders: ReminderRecord[];
-  latestReport?: InsightReport & { createdAt: string };
-};
-
+type ReminderStatus = NonNullable<ReminderRecord["status"]>;
 type Reply<T> = { ok: true; value: T } | { ok: false; error?: string };
 
 export async function request<T>(action: string, input?: unknown): Promise<T> {
@@ -32,16 +22,22 @@ export async function request<T>(action: string, input?: unknown): Promise<T> {
 
 let inFlight: Promise<VaultData> | undefined;
 export function readData() {
-  if (!inFlight) inFlight = request<VaultData>("read").finally(() => { inFlight = undefined; });
+  if (!inFlight)
+    inFlight = request<VaultData>("read").finally(() => {
+      inFlight = undefined;
+    });
   return inFlight;
 }
 
 function viewApplication(entry: ApplicationRecord): Application {
   const { history, ...fields } = entry;
   return {
-    ...fields, source: entry.source ?? "MANUAL",
-    jobFlag: entry.jobFlag || null, jobUrl: entry.jobUrl || null,
-    appliedAt: new Date(entry.appliedAt), updatedAt: new Date(entry.updatedAt),
+    ...fields,
+    source: entry.source ?? "MANUAL",
+    jobFlag: entry.jobFlag || null,
+    jobUrl: entry.jobUrl || null,
+    appliedAt: new Date(entry.appliedAt),
+    updatedAt: new Date(entry.updatedAt),
     createdAt: new Date(entry.createdAt || entry.appliedAt),
     lastStatusChangeAt: new Date(entry.lastStatusChangeAt || history.at(-1)?.changedAt || entry.appliedAt),
     statusHistory: history.slice().reverse(),
@@ -75,24 +71,28 @@ export async function listApplications(filters: Filters = {}) {
   const q = filters.q?.trim().toLowerCase();
   const from = filters.from ? Date.parse(filters.from + "T00:00:00") : NaN;
   const to = filters.to ? Date.parse(filters.to + "T23:59:59.999") : NaN;
-  const rows = applications.filter((item) =>
-    !item.archived && matchesPlatformFilter(item.platform, filters.platform) &&
-    (!filters.status || filters.status === item.status) &&
-    (!q || [item.jobTitle, item.companyName, item.location]
-      .some((value) => value?.toLowerCase().includes(q))) &&
-    (!Number.isFinite(from) || Date.parse(item.appliedAt) >= from) &&
-    (!Number.isFinite(to) || Date.parse(item.appliedAt) <= to),
-  ).map(viewApplication);
+  const rows = applications
+    .filter(
+      (item) =>
+        !item.archived &&
+        matchesPlatformFilter(item.platform, filters.platform) &&
+        (!filters.status || filters.status === item.status) &&
+        (!q || [item.jobTitle, item.companyName, item.location].some((value) => value?.toLowerCase().includes(q))) &&
+        (!Number.isFinite(from) || Date.parse(item.appliedAt) >= from) &&
+        (!Number.isFinite(to) || Date.parse(item.appliedAt) <= to),
+    )
+    .map(viewApplication);
   const sortBy = filters.sortBy ?? "appliedAt";
   const order = filters.sortDir === "asc" ? 1 : -1;
   rows.sort((a, b) => {
     const left = sortBy === "progress" ? progressPercent(a.status) : a[sortBy];
     const right = sortBy === "progress" ? progressPercent(b.status) : b[sortBy];
-    const compared = left instanceof Date && right instanceof Date
-      ? left.getTime() - right.getTime()
-      : typeof left === "number" && typeof right === "number"
-        ? left - right
-        : String(left).localeCompare(String(right));
+    const compared =
+      left instanceof Date && right instanceof Date
+        ? left.getTime() - right.getTime()
+        : typeof left === "number" && typeof right === "number"
+          ? left - right
+          : String(left).localeCompare(String(right));
     return order * compared || b.appliedAt.getTime() - a.appliedAt.getTime() || a.id.localeCompare(b.id);
   });
   const skip = Math.max(0, filters.skip ?? 0);
@@ -107,8 +107,21 @@ export async function getApplication(id: string) {
 }
 
 type SaveResult = { id: string; duplicate?: never } | { duplicate: string; id?: never };
-type ApplicationInput = Partial<Pick<ApplicationRecord, "jobTitle" | "companyName" | "platform" | "location" |
-  "jobUrl" | "employmentType" | "salary" | "appliedAt" | "status" | "notes">>;
+type ApplicationInput = Partial<
+  Pick<
+    ApplicationRecord,
+    | "jobTitle"
+    | "companyName"
+    | "platform"
+    | "location"
+    | "jobUrl"
+    | "employmentType"
+    | "salary"
+    | "appliedAt"
+    | "status"
+    | "notes"
+  >
+>;
 
 export function saveApplication(fields: ApplicationInput, id?: string) {
   const input = { ...fields, id };
@@ -130,24 +143,29 @@ export function deleteApplication(id: string) {
   return request<void>("delete-application", { id });
 }
 
-export function bulkApplications(input: { ids: string[] } & (
-  { action: "status"; status: ApplicationStatus } | { action: "delete" }
-)) {
+export function bulkApplications(
+  input: { ids: string[] } & ({ action: "status"; status: ApplicationStatus } | { action: "delete" }),
+) {
   return request<{ updated?: number; deleted?: number }>("bulk-applications", input);
 }
 
 export async function listReminders() {
   const { applications, reminders } = await readData();
   const items = new Map(applications.map((app) => [app.id, app]));
-  return reminders.flatMap((entry) => {
-    const app = items.get(entry.applicationId);
-    if (!app) return [];
-    const status: ReminderStatus = entry.status ?? (entry.done ? "DONE" : "PENDING");
-    return [{
-      ...entry, status,
-      application: { id: app.id, jobTitle: app.jobTitle, companyName: app.companyName, platform: app.platform },
-    }];
-  }).sort((a, b) => Number(a.done) - Number(b.done) || a.dueAt.localeCompare(b.dueAt));
+  return reminders
+    .flatMap((entry) => {
+      const app = items.get(entry.applicationId);
+      if (!app) return [];
+      const status: ReminderStatus = entry.status ?? (entry.done ? "DONE" : "PENDING");
+      return [
+        {
+          ...entry,
+          status,
+          application: { id: app.id, jobTitle: app.jobTitle, companyName: app.companyName, platform: app.platform },
+        },
+      ];
+    })
+    .sort((a, b) => Number(a.done) - Number(b.done) || a.dueAt.localeCompare(b.dueAt));
 }
 
 export const generateFollowUpReminders = () => request<{ created: number }>("scan-reminders");
