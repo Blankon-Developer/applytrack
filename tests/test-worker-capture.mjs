@@ -194,3 +194,25 @@ test("a JobStreet capture formats the salary and looks up missing posting detail
   assert.ok(fetched.includes("https://id.jobstreet.com/id/job/987654"));
   assert.match((await applications())[0].salary, /8\.000\.000/);
 });
+
+test("a JobStreet capture is completed from its posting page while the session is unchanged", async () => {
+  await setUpVault(worker);
+  await enableAutoCapture("JobStreet");
+  const job = {
+    id: "555",
+    workTypes: { label: "Full time" },
+    location: { label: "Bandung" },
+    salary: { label: "Rp 7jt" },
+  };
+  globalThis.fetch = async (url) => {
+    fetched.push(String(url));
+    const state = JSON.stringify({ jobdetails: { result: { job } } });
+    return new Response("<script>window.SEEK_REDUX_DATA = " + state + ";</script>");
+  };
+  const jobUrl = "https://id.jobstreet.com/id/job/555";
+  await capture(jobUrl, { jobTitle: "Engineer", companyName: "Example", jobUrl, location: "Jakarta" });
+  const [saved] = await applications();
+  assert.equal(saved.employmentType, "Full time");
+  assert.equal(saved.salary, "Rp 7jt");
+  assert.equal(saved.location, "Jakarta", "details from the page are kept");
+});
