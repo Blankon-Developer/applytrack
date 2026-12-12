@@ -11,13 +11,14 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "package": "npm run build && node scripts/package.mjs",
-    "test": "node --test tests/test-local-platforms.mjs",
+    "test": "node --test tests/test-local-platforms.mjs tests/test-vault-crypto.mjs",
     "test:chromium": "node tests/test-local-extension.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "hash-wasm": "4.13.0",
     "lucide-react": "^1.61.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
