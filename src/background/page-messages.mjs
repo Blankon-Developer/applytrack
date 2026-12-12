@@ -133,23 +133,38 @@ async function saveKalibrrSubmission(context) {
 async function rememberIndeedDetails({ message, record, key, data }) {
   if (typeof message.jobKey !== "string" || !/^[a-f0-9]{16}$/i.test(message.jobKey)) return SKIPPED;
   const tidy = (value, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-  const employmentType = tidy(message.employmentType);
-  const salary = tidy(message.salary);
-  const location = tidy(message.location, 200);
-  if (!employmentType && !salary && !location) return SKIPPED;
-  const details = await readIndeedDetails(key);
+  const shown = {
+    employmentType: tidy(message.employmentType),
+    salary: tidy(message.salary),
+    location: tidy(message.location, 200),
+  };
+  if (!shown.employmentType && !shown.salary && !shown.location) return SKIPPED;
   const id = message.jobKey.toLowerCase();
+  const cached = await cacheIndeedDetails(key, id, shown);
+  if (data.settings.autoCapture?.Indeed === true && fillCapturedIndeedJob(data, id, shown, cached)) {
+    await saveData(record, key, data);
+  }
+  return { ok: true };
+}
+
+// Merges the details into the encrypted session cache, keeping the newest entries. Returns the merged entry.
+async function cacheIndeedDetails(key, id, shown) {
+  const details = await readIndeedDetails(key);
   const previous = details[id];
   // Re-insert the entry so it counts as the newest when old entries are dropped.
   delete details[id];
   details[id] = {
-    employmentType: employmentType || previous?.employmentType,
-    salary: salary || previous?.salary,
-    location: location || previous?.location,
+    employmentType: shown.employmentType || previous?.employmentType,
+    salary: shown.salary || previous?.salary,
+    location: shown.location || previous?.location,
   };
   const newest = Object.fromEntries(Object.entries(details).slice(-MAX_CACHED_INDEED_DETAILS));
   await chrome.storage.session.set({ [INDEED_DETAILS]: await encryptVault(key, newest) });
-  if (data.settings.autoCapture?.Indeed !== true) return { ok: true };
+  return details[id];
+}
+
+// Fills empty fields of the single captured application for this posting. True when one changed.
+function fillCapturedIndeedJob(data, id, shown, cached) {
   const matches = data.applications.filter(
     (item) =>
       item.platform === "Indeed" &&
@@ -159,10 +174,10 @@ async function rememberIndeedDetails({ message, record, key, data }) {
   const [item] = matches;
   const fillsGap =
     matches.length === 1 &&
-    ((!item.salary && salary) || (!item.employmentType && employmentType) || (!item.location && location));
-  if (fillsGap) {
-    Object.assign(item, fillMissingJobDetails(item, details[id]), { updatedAt: new Date().toISOString() });
-    await saveData(record, key, data);
-  }
-  return { ok: true };
+    ((!item.salary && shown.salary) ||
+      (!item.employmentType && shown.employmentType) ||
+      (!item.location && shown.location));
+  if (!fillsGap) return false;
+  Object.assign(item, fillMissingJobDetails(item, cached), { updatedAt: new Date().toISOString() });
+  return true;
 }
