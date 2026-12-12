@@ -29,6 +29,7 @@ import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 import { loadGlintsModalDetails, loadGlintsSubmissionDetails, readGlintsCaptureDetails } from "./glints-capture.mjs";
 import { forgetFlow, readFlow, writeFlow } from "./apply-flow.mjs";
+import { acceptsPageMessage } from "./message-rules.mjs";
 import { fillCaptureMetadata, fillKalibrrCaptureLocation } from "./capture-lookups.mjs";
 import { forgetRevokedSyncs, pendingSyncKeys, retryActiveBoard, retryBoardSync, syncBoard } from "./board-sync.mjs";
 import {
@@ -45,15 +46,7 @@ import {
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
 import { readJobPage } from "../job-boards/capture.mjs";
 import { acceptJobStreetRows } from "../job-boards/board-readers.mjs";
-import {
-  boards,
-  hasAccess,
-  indeedMyJobs,
-  linkedInStage,
-  platformForUrl,
-  postingId,
-  reconcileScripts,
-} from "../job-boards/platforms.mjs";
+import { boards, hasAccess, platformForUrl, postingId, reconcileScripts } from "../job-boards/platforms.mjs";
 
 const trustedPages = ["dashboard.html", "popup.html", "vault.html", "capture-panel.html"];
 
@@ -473,19 +466,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     respond({ ok: acceptJobStreetRows(sender, message.jobs) });
     return;
   }
-  const accepted =
-    message.type === "APPLYTRACK_CAPTURE" ||
-    (message.type === "APPLYTRACK_GLINTS_SUBMITTED" && platform === "Glints") ||
-    (message.type === "APPLYTRACK_GLINTS_MODAL_CONFIRM" && platform === "Glints") ||
-    (message.type.startsWith("APPLYTRACK_FLOW_") &&
-      (platform === "JobStreet" ||
-        platform === "Glints" ||
-        /^https:\/\/smartapply\.indeed\.com\/beta\/indeedapply\//i.test(sender.url))) ||
-    (message.type === "APPLYTRACK_KALIBRR_SUBMITTED" && platform === "Kalibrr") ||
-    (message.type === "APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL" && linkedInStage(sender.url) === "clicked_apply") ||
-    (message.type === "APPLYTRACK_INDEED_STATUS" && indeedMyJobs.test(sender.url)) ||
-    (message.type === "APPLYTRACK_INDEED_DETAILS" && /^https:\/\/(?:id|www)\.indeed\.com\//.test(sender.url));
-  if (!accepted) return;
+  if (!acceptsPageMessage(message.type, { platform, url: sender.url })) return;
   const prepare =
     message.type === "APPLYTRACK_GLINTS_SUBMITTED"
       ? loadGlintsSubmissionDetails(sender, message).then(({ details, sessionId }) => ({
