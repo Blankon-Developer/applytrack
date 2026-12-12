@@ -98,9 +98,7 @@ function inSameSession<T>(start: VaultSession, task: () => Promise<T>, board?: s
   return serialize(async () => {
     if ((await activeSession())?.id !== start.id || (board && !(await hasAccess(board)))) {
       throw new Error(
-        board
-          ? "Onward locked or access changed during sync. Try again."
-          : "Onward locked during sync. Try again.",
+        board ? "Onward locked or access changed during sync. Try again." : "Onward locked during sync. Try again.",
       );
     }
     return task();

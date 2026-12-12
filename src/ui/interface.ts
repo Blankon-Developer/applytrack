@@ -161,8 +161,7 @@ function form(fields: Node[], submitLabel: string, onSubmit: (fields: FormData) 
   return node;
 }
 
-const brand = () =>
-  element("div", { class: "brand" }, element("img", { src: "icons/icon48.png", alt: "" }), "Onward");
+const brand = () => element("div", { class: "brand" }, element("img", { src: "icons/icon48.png", alt: "" }), "Onward");
 
 function page(title: string, description: string, content: Node[]) {
   notice = element("p", { class: "error", role: "alert" });
