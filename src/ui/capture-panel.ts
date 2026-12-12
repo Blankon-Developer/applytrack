@@ -57,26 +57,30 @@ function assignDraft(draft: Record<string, unknown> = {}) {
   dirty = false;
 }
 
+function showSource(title: string, detail: string) {
+  $("#source-title").textContent = title;
+  $("#source-detail").textContent = detail;
+}
+
 async function readPage(refresh = false) {
   if (busy) return;
   if (refresh && dirty && !window.confirm("Re-reading the page will replace your edits. Continue?")) return;
   setBusy(true);
-  $("#source-title").textContent = "Reading this tab…";
-  $("#source-detail").textContent = "Checking the active job posting.";
+  showSource("Reading this tab…", "Checking the active job posting.");
   showStatus("");
   try {
     const result = await request<{ draft?: Record<string, unknown>; warning?: string } | undefined>(
       "capture-panel-read",
     );
-    assignDraft(result?.draft ?? {});
-    const hasJob = Boolean(result?.draft?.jobTitle || result?.draft?.companyName);
-    $("#source-title").textContent = hasJob ? "Job details found" : "No job details found";
-    $("#source-detail").textContent =
-      result?.warning ||
-      (hasJob ? "Check the fields and make any needed edits." : "Enter the details below to save this job manually.");
+    const draft = result?.draft ?? {};
+    assignDraft(draft);
+    const hasJob = Boolean(draft.jobTitle || draft.companyName);
+    const hint = hasJob
+      ? "Check the fields and make any needed edits."
+      : "Enter the details below to save this job manually.";
+    showSource(hasJob ? "Job details found" : "No job details found", result?.warning || hint);
   } catch (error) {
-    $("#source-title").textContent = "Could not read the posting";
-    $("#source-detail").textContent = "You can still enter the job details manually.";
+    showSource("Could not read the posting", "You can still enter the job details manually.");
     showStatus((error as Error).message || "ApplyTrack could not read this page.", "err");
   } finally {
     setBusy(false);
