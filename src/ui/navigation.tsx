@@ -54,7 +54,7 @@ export function useSearchParams() {
   return useMemo(() => new URLSearchParams(route.split("?")[1] ?? ""), [route]);
 }
 export function notFound(): never {
-  throw new Error("APPLYTRACK_NOT_FOUND");
+  throw new Error("ONWARD_NOT_FOUND");
 }
 
 export default function Link({ href, onClick, target, ...props }: ComponentProps<"a">) {

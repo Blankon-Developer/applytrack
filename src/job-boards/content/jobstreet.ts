@@ -1,4 +1,4 @@
-import { readJobPage as applyTrackReadJobPage } from "../capture.ts";
+import { readJobPage as onwardReadJobPage } from "../capture.ts";
 import type { JobPage } from "../capture.ts";
 
 /** The job being applied to, kept as this tab's apply flow until the submission is confirmed. */
@@ -17,7 +17,7 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
   let armedHere: string | undefined;
   const message = (type: string, details?: Record<string, unknown>) =>
     chrome.runtime.sendMessage({ type, ...details }).catch(() => undefined);
-  const loaded = message("APPLYTRACK_FLOW_READ").then(({ payload } = {}) => {
+  const loaded = message("ONWARD_FLOW_READ").then(({ payload } = {}) => {
     if (payload?.expiresAt > Date.now()) pending ??= payload;
   });
 
@@ -35,7 +35,7 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
 
   function arm(payload: JobStreetFlow) {
     pending = payload;
-    void message("APPLYTRACK_FLOW_WRITE", { payload });
+    void message("ONWARD_FLOW_WRITE", { payload });
   }
 
   function markAttempt() {
@@ -81,7 +81,7 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
         control instanceof HTMLAnchorElement
           ? control.pathname.match(/^\/(?:id\/)?job\/(\d+)\/apply(?:\/|$)/)?.[1]
           : undefined;
-      const snapshot = applyTrackReadJobPage();
+      const snapshot = onwardReadJobPage();
       const snapshotId = snapshot.jobUrl?.match(/\/job\/(\d+)(?:[/?#]|$)/)?.[1];
       const id = postingId() || snapshotId || formTarget;
       if (!id || (formTarget && formTarget !== id) || !snapshot.jobTitle || !snapshot.companyName) return;
@@ -118,18 +118,18 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
     const snapshot =
       confirmedId && current?.jobUrl !== url
         ? formId() === confirmedId
-          ? { ...globalThis.applyTrackJobStreetFormDetails(), jobUrl: url }
+          ? { ...globalThis.onwardJobStreetFormDetails(), jobUrl: url }
           : undefined
         : current;
     if (!snapshot?.jobTitle || !snapshot.companyName) return;
     checking = true;
     pending = undefined;
-    const reply = await message("APPLYTRACK_CAPTURE", {
+    const reply = await message("ONWARD_CAPTURE", {
       payload: { ...snapshot, appliedAt: new Date().toISOString() },
       reason: "jobstreet-confirmed",
     });
     if (!reply?.ok && !reply?.skipped) pending ??= current;
-    else if (!pending) void message("APPLYTRACK_FLOW_WRITE", { payload: null });
+    else if (!pending) void message("ONWARD_FLOW_WRITE", { payload: null });
     checking = false;
   }
   const observer = new MutationObserver(() => {
@@ -147,7 +147,7 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin) return;
     const payload = event.data;
-    if (payload?.type === "applytrack:jobstreet-details" && payload.jobId === postingId()) {
+    if (payload?.type === "onward:jobstreet-details" && payload.jobId === postingId()) {
       details = payload;
       if (pending?.jobUrl.endsWith("/" + payload.jobId))
         arm({
@@ -158,7 +158,7 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
         });
       return;
     }
-    if (payload?.type === "applytrack:jobstreet-submitted" && /^\d{1,24}$/.test(payload.jobId ?? "")) {
+    if (payload?.type === "onward:jobstreet-submitted" && /^\d{1,24}$/.test(payload.jobId ?? "")) {
       void loaded.then(() => {
         if (payload.jobId === formId() || pending?.jobUrl === "https://id.jobstreet.com/id/job/" + payload.jobId) {
           return captureConfirmed(payload.jobId);
@@ -167,11 +167,11 @@ type PostedDetails = { jobId: string; employmentType?: string; salary?: string; 
       return;
     }
     if (
-      payload?.type !== "applytrack:jobstreet-applied-jobs" ||
+      payload?.type !== "onward:jobstreet-applied-jobs" ||
       !/^\/(?:id\/)?my-activity\/applied-jobs\/?$/.test(location.pathname) ||
       !Array.isArray(event.data.jobs)
     )
       return;
-    void message("APPLYTRACK_SYNC_JOBSTREET", { jobs: event.data.jobs });
+    void message("ONWARD_SYNC_JOBSTREET", { jobs: event.data.jobs });
   });
 })();

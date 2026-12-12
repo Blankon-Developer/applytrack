@@ -45,7 +45,7 @@ type KalibrrApplication = { job_id?: unknown; job?: KalibrrPosting; date_applica
     if (!jobTitle || !companyName || !companyCode || !slug) return;
     window.postMessage(
       {
-        type: "applytrack:kalibrr-submitted",
+        type: "onward:kalibrr-submitted",
         job: {
           id,
           jobTitle,

@@ -43,7 +43,7 @@ export function Backup({ lastBackupAt }: { lastBackupAt?: string }) {
           onSubmit={async (fields) => {
             const backup = await request("export", { passphrase: matching(fields, "passphrase") });
             const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
-            downloadFile(blob, "applytrack-backup-" + new Date().toISOString().slice(0, 10) + ".json");
+            downloadFile(blob, "onward-backup-" + new Date().toISOString().slice(0, 10) + ".json");
             choose("");
             toast("Encrypted backup prepared");
           }}
@@ -67,7 +67,7 @@ export function Backup({ lastBackupAt }: { lastBackupAt?: string }) {
           }}
         >
           <label className="block">
-            <span className="label">ApplyTrack backup or legacy export</span>
+            <span className="label">Onward backup or legacy export</span>
             <input className="input" type="file" accept=".json" name="file" required />
           </label>
           <Password name="passphrase" label="Backup passphrase, if encrypted" optional />

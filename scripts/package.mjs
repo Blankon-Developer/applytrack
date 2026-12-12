@@ -19,6 +19,6 @@ async function collect(directory, prefix = "") {
 
 await collect(dist);
 await mkdir(output, { recursive: true });
-const archive = join(output, "applytrack-local-" + manifest.version + ".zip");
+const archive = join(output, "onward-" + manifest.version + ".zip");
 await writeFile(archive, zipSync(files, { mtime: new Date("2000-01-01T00:00:00Z") }));
 console.log("Created out/" + basename(archive));

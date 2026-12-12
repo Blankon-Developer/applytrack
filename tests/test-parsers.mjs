@@ -1,4 +1,4 @@
-// Turning job board API data into ApplyTrack applications.
+// Turning job board API data into Onward applications.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeAppliedJobNode } from "../src/job-boards/parsers/jobstreet.ts";
@@ -64,7 +64,7 @@ test("a JobStreet job needs a numeric id and an application date", () => {
   assert.equal(normalizeAppliedJobNode({ job: { id: "55" } }), undefined);
 });
 
-test("platform statuses map to ApplyTrack statuses, ignoring case and punctuation", () => {
+test("platform statuses map to Onward statuses, ignoring case and punctuation", () => {
   assert.equal(mapPlatformStatus("Glints", "IN_REVIEW"), "HR_SCREENING");
   assert.equal(mapPlatformStatus("Glints", "interviewing"), "INTERVIEW");
   assert.equal(mapPlatformStatus("JobStreet", "NotSuitable"), "REJECTED");

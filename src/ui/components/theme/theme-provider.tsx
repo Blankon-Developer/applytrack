@@ -8,7 +8,7 @@ type ThemeContextValue = {
   toggleTheme: () => void;
 };
 
-const STORAGE_KEY = "applytrack-theme";
+const STORAGE_KEY = "onward-theme";
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "light",

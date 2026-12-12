@@ -18,7 +18,7 @@ import { readData, request } from "./data.ts";
 import { refresh, useRoute } from "./navigation.tsx";
 import { LocalSettings } from "./settings/local-settings.tsx";
 
-if (localStorage.getItem("applytrack-theme") === "dark") document.documentElement.classList.add("dark");
+if (localStorage.getItem("onward-theme") === "dark") document.documentElement.classList.add("dark");
 
 async function resolvePage(route: string): Promise<ReactNode> {
   const url = new URL(route, location.href);
@@ -93,10 +93,10 @@ function Dashboard() {
       } catch (caught) {
         if (!current) return;
         const failure = caught as Error;
-        if (failure.message === "APPLYTRACK_NOT_FOUND") {
+        if (failure.message === "ONWARD_NOT_FOUND") {
           setUnlocked(true);
           setPage(<NotFound />);
-        } else if (failure.message === "Unlock ApplyTrack to continue.") {
+        } else if (failure.message === "Unlock Onward to continue.") {
           returnToVault(route);
         } else {
           setError(failure.message);
@@ -126,7 +126,7 @@ function Dashboard() {
   if (error)
     return (
       <main className="mx-auto max-w-md space-y-4 p-6">
-        <h1 className="text-xl font-bold">ApplyTrack could not open</h1>
+        <h1 className="text-xl font-bold">Onward could not open</h1>
         <p role="alert">{error}</p>
         <button className="btn-secondary" onClick={refresh}>
           Try again
@@ -136,7 +136,7 @@ function Dashboard() {
   if (!unlocked)
     return (
       <main className="p-6" aria-busy="true">
-        Opening ApplyTrack…
+        Opening Onward…
       </main>
     );
 

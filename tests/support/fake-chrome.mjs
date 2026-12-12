@@ -1,7 +1,7 @@
 // A small stand-in for the chrome.* APIs the service worker uses, so worker behavior can be tested
 // in Node through its public message interface. Only the calls the worker makes are implemented.
 
-export const EXTENSION_ID = "applytrack-test";
+export const EXTENSION_ID = "onward-test";
 export const IGNORED = Symbol("ignored");
 
 function event() {

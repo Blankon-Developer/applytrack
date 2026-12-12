@@ -6,7 +6,7 @@
 type SubmissionReply = { data?: { JobId?: unknown; id?: unknown; createdAt?: unknown } } | null;
 
 (() => {
-  const channel = "applytrack:glints-submitted";
+  const channel = "onward:glints-submitted";
 
   function recommendationPage() {
     return /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs\/recommended(?:\/|$)/i.test(location.pathname);

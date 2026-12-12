@@ -8,7 +8,7 @@ export type SealedData = { iv: string; ciphertext: string };
 /** Data encrypted with a key derived from a password, passphrase or recovery code. */
 export type ProtectedEnvelope = SealedData & { v: number; kdf: KdfParams; salt: string };
 
-export type Backup = { format: "applytrack-backup"; version: number; payload: ProtectedEnvelope };
+export type Backup = { format: "onward-backup"; version: number; payload: ProtectedEnvelope };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -115,7 +115,7 @@ export async function unprotect(
 ): Promise<Bytes> {
   if (envelope?.v !== ENVELOPE_VERSION || !envelope.kdf) {
     throw new OutdatedFormatError(
-      "This data was created by an older ApplyTrack build and can no longer be opened. Start over with an empty vault.",
+      "This data was created by an older Onward build and can no longer be opened. Start over with an empty vault.",
     );
   }
   const params = checkKdf(envelope.kdf);
@@ -128,32 +128,32 @@ function importDataKey(rawKey: Bytes): Promise<CryptoKey> {
 }
 
 export async function encryptVault(rawKey: Bytes, data: unknown): Promise<SealedData> {
-  return seal(await importDataKey(rawKey), encoder.encode(JSON.stringify(data)), "applytrack-vault-v1");
+  return seal(await importDataKey(rawKey), encoder.encode(JSON.stringify(data)), "onward-vault-v1");
 }
 
 // The caller knows the type of the decrypted data.
 export async function decryptVault<T = unknown>(rawKey: Bytes, envelope: SealedData): Promise<T> {
-  const plaintext = await open(await importDataKey(rawKey), envelope, "applytrack-vault-v1");
+  const plaintext = await open(await importDataKey(rawKey), envelope, "onward-vault-v1");
   return JSON.parse(decoder.decode(plaintext));
 }
 
 export async function createBackup(passphrase: unknown, data: unknown): Promise<Backup> {
   return {
-    format: "applytrack-backup",
+    format: "onward-backup",
     version: BACKUP_VERSION,
-    payload: await protect(requirePassphrase(passphrase), encoder.encode(JSON.stringify(data)), "applytrack-backup-v1"),
+    payload: await protect(requirePassphrase(passphrase), encoder.encode(JSON.stringify(data)), "onward-backup-v1"),
   };
 }
 
 // Returns the backed-up data, still to be validated by the caller.
 export async function openBackup(passphrase: unknown, value: unknown): Promise<unknown> {
   const backup = value as Partial<Backup> | null | undefined;
-  if (backup?.format !== "applytrack-backup") throw new Error("This backup format is unsupported.");
+  if (backup?.format !== "onward-backup") throw new Error("This backup format is unsupported.");
   if (backup.version !== BACKUP_VERSION) {
-    throw new OutdatedFormatError("This backup was created by an older ApplyTrack build and is no longer supported.");
+    throw new OutdatedFormatError("This backup was created by an older Onward build and is no longer supported.");
   }
   try {
-    return JSON.parse(decoder.decode(await unprotect(passphrase, backup.payload, "applytrack-backup-v1")));
+    return JSON.parse(decoder.decode(await unprotect(passphrase, backup.payload, "onward-backup-v1")));
   } catch {
     throw new Error("The backup passphrase is incorrect or the file is damaged.");
   }
