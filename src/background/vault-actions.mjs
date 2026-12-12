@@ -23,7 +23,7 @@ import {
   validateData,
   validateReport,
 } from "../applications/model.ts";
-import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
+import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.ts";
 import { boards, hasAccess } from "../job-boards/platforms.mjs";
 import {
   lock,

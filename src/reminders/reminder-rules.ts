@@ -1,18 +1,25 @@
 ﻿import { saveReminder, statuses } from "../applications/model.ts";
+import { AUTO_STATUS_TARGETS, type ApplicationStatus, type AutoStatusTarget } from "../applications/status.ts";
+import type { ApplicationRecord, Settings, VaultData } from "../applications/types.ts";
 
-const eligible = ["APPLIED", "HR_SCREENING", "INTERVIEW", "TECHNICAL_TEST", "USER_INTERVIEW"];
-const targets = ["NO_INFO", "REJECTED", "WITHDRAWN"];
+// Statuses the inactivity rule may change: still waiting on the employer.
+const eligible: ApplicationStatus[] = ["APPLIED", "HR_SCREENING", "INTERVIEW", "TECHNICAL_TEST", "USER_INTERVIEW"];
 const day = 86_400_000;
-const lastChange = (app) => Date.parse(app.lastStatusChangeAt ?? app.history.at(-1)?.changedAt ?? app.appliedAt);
+const lastChange = (app: ApplicationRecord) =>
+  Date.parse(app.lastStatusChangeAt ?? app.history.at(-1)?.changedAt ?? app.appliedAt);
 
-export function scanReminders(data, now = new Date()) {
+// Adds a follow-up reminder for each open application without a status change for 14 days, unless one is
+// pending or was resolved since the last change.
+export function scanReminders(data: VaultData, now = new Date()) {
   const cutoff = now.getTime() - 14 * day;
   const pending = new Set(data.reminders.filter(({ done }) => !done).map(({ applicationId }) => applicationId));
   let created = 0;
   for (const application of data.applications) {
     if (
       application.archived ||
-      ["SAVED", "CLICKED_APPLY", "ACCEPTED", "REJECTED", "WITHDRAWN"].includes(application.status) ||
+      (["SAVED", "CLICKED_APPLY", "ACCEPTED", "REJECTED", "WITHDRAWN"] as ApplicationStatus[]).includes(
+        application.status,
+      ) ||
       lastChange(application) >= cutoff ||
       pending.has(application.id)
     )
@@ -41,22 +48,23 @@ export function scanReminders(data, now = new Date()) {
   return { created };
 }
 
-export function rule(settings) {
+export function rule(settings: Settings): { autoRejectDays: number | null; target: AutoStatusTarget } {
   return { autoRejectDays: settings.autoRejectDays ?? null, target: settings.autoStatusTarget ?? "NO_INFO" };
 }
 
-export function setRule(settings, { days, target }) {
+export function setRule(settings: Settings, { days, target }: { days: unknown; target?: unknown }) {
   if (
-    !(days === null || (Number.isInteger(days) && days >= 1 && days <= 365)) ||
-    (target !== undefined && !targets.includes(target))
+    !(days === null || (typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= 365)) ||
+    (target !== undefined && !AUTO_STATUS_TARGETS.includes(target as AutoStatusTarget))
   )
     throw new Error("Choose a valid inactivity rule.");
   settings.autoRejectDays = days;
-  if (target) settings.autoStatusTarget = target;
+  if (target) settings.autoStatusTarget = target as AutoStatusTarget;
   return rule(settings);
 }
 
-export function applyRule(data, now = new Date()) {
+// Moves applications without a status change for the rule's number of days to the rule's status.
+export function applyRule(data: VaultData, now = new Date()) {
   const { autoRejectDays: days, target } = rule(data.settings);
   if (!days) return { days, target, updated: 0 };
   const cutoff = now.getTime() - days * day;
