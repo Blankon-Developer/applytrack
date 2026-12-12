@@ -65,7 +65,7 @@ const handlers = {
 };
 
 async function saveRows({ record, key, data, platform }, rows, trigger = "auto") {
-  const summary = await savePlatformRows(record, key, data, platform, rows, trigger);
+  const summary = await savePlatformRows({ record, key, data }, platform, rows, trigger);
   return { ok: true, summary };
 }
 

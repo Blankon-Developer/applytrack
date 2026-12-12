@@ -118,7 +118,7 @@ async function runBoardSync({ tabId, platform, retryOnVisit }) {
     }
     const record = await readVault();
     const { key, data } = await openData(record);
-    const summary = await savePlatformRows(record, key, data, platform, rows, "sync");
+    const summary = await savePlatformRows({ record, key, data }, platform, rows, "sync");
     await chrome.storage.session.remove(pendingKey);
     return { ...summary, skipped: summary.skipped + (rows.skipped ?? 0), detailsUnavailable };
   });

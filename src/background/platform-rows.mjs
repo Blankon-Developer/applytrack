@@ -24,7 +24,7 @@ export function fillMissingJobDetails(row, match) {
 }
 
 // Merges rows from a job board into the vault data and saves it when something changed.
-export async function savePlatformRows(record, key, data, platform, rows, trigger) {
+export async function savePlatformRows({ record, key, data }, platform, rows, trigger) {
   if (platform === "Indeed") {
     const details = await readIndeedDetails(key);
     rows =
