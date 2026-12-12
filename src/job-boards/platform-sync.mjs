@@ -1,13 +1,10 @@
-﻿import { aggregateGlintsPayloads } from "./parsers/index.ts";
-import { findDuplicate, statuses } from "../applications/model.mjs";
+﻿import { findDuplicate, statuses } from "../applications/model.mjs";
 import { platformForUrl, postingId } from "./platforms.mjs";
 import { date, text } from "./row-values.mjs";
 import { kalibrrRows } from "./history/kalibrr.mjs";
 import { linkedInRows } from "./history/linkedin.mjs";
 import { jobStreetRows } from "./history/jobstreet.mjs";
-import { timelineRows } from "./history/timeline-rows.mjs";
-
-export { aggregateGlintsPayloads };
+import { glintsRows } from "./history/glints.mjs";
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);
 const terminal = new Set(["OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
@@ -57,7 +54,7 @@ export function sourceRows(platform, payload, trigger) {
       },
     ];
   }
-  if (platform === "Glints") return timelineRows("Glints", aggregateGlintsPayloads(payload).candidates);
+  if (platform === "Glints") return glintsRows(payload);
   if (platform === "JobStreet") return jobStreetRows(payload);
   if (platform === "LinkedIn") return linkedInRows(payload);
   if (platform === "Kalibrr") return kalibrrRows(payload);

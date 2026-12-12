@@ -1,4 +1,6 @@
-import { aggregateGlintsPayloads } from "./platform-sync.mjs";
+// Reading Glints application history through the Glints API, with the user's signed-in session.
+import { aggregateGlintsPayloads } from "../parsers/index.ts";
+import { timelineRows } from "./timeline-rows.mjs";
 
 const GLINTS_ORIGIN = "https://glints.com";
 
@@ -187,7 +189,9 @@ function hasReadableGlintsLocation(job) {
   );
 }
 
-async function pullGlintsPayloads(knownLocationJobIds = []) {
+// Pulls the applications list, their status timelines, company details and missing posting locations.
+// Postings in knownLocationJobIds already have a saved location and are not looked up again.
+export async function readGlintsHistory(knownLocationJobIds = []) {
   const knownJobIds = new Set(
     (Array.isArray(knownLocationJobIds) ? knownLocationJobIds : []).filter(
       (id) => typeof id === "string" && UUID_RE.test(id),
@@ -290,4 +294,7 @@ async function pullGlintsPayloads(knownLocationJobIds = []) {
   return { list, details, companies, jobLocations };
 }
 
-export { pullGlintsPayloads };
+// Turns the pulled responses into sync rows, one per application with its status timeline.
+export function glintsRows(payload) {
+  return timelineRows("Glints", aggregateGlintsPayloads(payload).candidates);
+}

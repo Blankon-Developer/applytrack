@@ -2,7 +2,7 @@
 import { contentScript as script } from "./boards/content-script.mjs";
 
 export const boards = {
-  Glints: ["https://*.glints.com/*"],
+  Glints: jobBoards.Glints.origins,
   JobStreet: jobBoards.JobStreet.origins,
   LinkedIn: jobBoards.LinkedIn.origins,
   Indeed: ["https://*.indeed.com/*"],
@@ -39,8 +39,6 @@ export function postingId(platform, value) {
   const url = new URL(value);
   if (Object.hasOwn(jobBoards, platform)) return jobBoards[platform].postingId(url);
   switch (platform) {
-    case "Glints":
-      return url.pathname.match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]?.toLowerCase() ?? "";
     case "Indeed": {
       const key = url.searchParams.get("jk") ?? url.searchParams.get("vjk") ?? "";
       return /^[a-f0-9]{16}$/i.test(key) ? key.toLowerCase() : "";
@@ -61,10 +59,7 @@ export const indeedMyJobs = /^https:\/\/myjobs\.indeed\.com\/(?:applied|intervie
 
 const matchingIndeed = ["https://myjobs.indeed.com/*"];
 const scripts = {
-  Glints: [
-    script("glints", boards.Glints, ["adapters/content.js"], "ISOLATED", "document_idle"),
-    script("glints-page", boards.Glints, ["adapters/glints-page.js"], "MAIN"),
-  ],
+  Glints: jobBoards.Glints.contentScripts,
   JobStreet: jobBoards.JobStreet.contentScripts,
   LinkedIn: jobBoards.LinkedIn.contentScripts,
   Indeed: [

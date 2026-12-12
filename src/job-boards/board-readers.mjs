@@ -1,4 +1,4 @@
-﻿import { pullGlintsPayloads } from "./readers.mjs";
+﻿import { readGlintsHistory } from "./history/glints.mjs";
 import { readLinkedInHistory } from "./history/linkedin.mjs";
 import { readKalibrrHistory } from "./history/kalibrr.mjs";
 import { readJobStreetHistory } from "./history/jobstreet.mjs";
@@ -51,7 +51,7 @@ export async function fetchBoardRows(tab, platform, glintsKnownLocationIds) {
     throw new Error("The active tab changed. Open the job board and try again.");
   switch (platform) {
     case "Glints":
-      return pullGlintsPayloads(glintsKnownLocationIds);
+      return readGlintsHistory(glintsKnownLocationIds);
     case "JobStreet":
       return readJobStreetHistory(tab);
     case "LinkedIn":
