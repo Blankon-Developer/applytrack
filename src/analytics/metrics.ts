@@ -1,10 +1,17 @@
 import type { ApplicationRecord } from "../applications/types";
-import { type ApplicationStatus, INTERVIEW_STAGE_STATUSES, OFFER_STAGE_STATUSES, STATUS_LABEL, STATUS_PIPELINE } from "../applications/status";
+import {
+  type ApplicationStatus,
+  INTERVIEW_STAGE_STATUSES,
+  OFFER_STAGE_STATUSES,
+  STATUS_LABEL,
+  STATUS_PIPELINE,
+} from "../applications/status";
 import { readData } from "../ui/data";
 
 const inStatus = (row: ApplicationRecord, list: readonly ApplicationStatus[]) => list.includes(row.status);
-const count = (apps: ApplicationRecord[], list: readonly ApplicationStatus[]) => apps.filter((row) => inStatus(row, list)).length;
-const ratio = (n: number, d: number) => d ? n / d : 0;
+const count = (apps: ApplicationRecord[], list: readonly ApplicationStatus[]) =>
+  apps.filter((row) => inStatus(row, list)).length;
+const ratio = (n: number, d: number) => (d ? n / d : 0);
 
 async function entries() {
   return (await readData()).applications.filter((app) => !app.archived);
@@ -22,12 +29,17 @@ export async function getMetrics() {
   const totalInterviews = count(apps, INTERVIEW_STAGE_STATUSES);
   const totalOffers = count(apps, OFFER_STAGE_STATUSES);
   return {
-    totalApplications: apps.length, totalInterviews, totalOffers,
-    totalTechnicalTests: count(apps, ["TECHNICAL_TEST"]), totalRejections: count(apps, ["REJECTED"]),
-    interviewRate: ratio(totalInterviews, apps.length), offerRate: ratio(totalOffers, apps.length),
+    totalApplications: apps.length,
+    totalInterviews,
+    totalOffers,
+    totalTechnicalTests: count(apps, ["TECHNICAL_TEST"]),
+    totalRejections: count(apps, ["REJECTED"]),
+    interviewRate: ratio(totalInterviews, apps.length),
+    offerRate: ratio(totalOffers, apps.length),
     responseRate: ratio(apps.length - count(apps, ["APPLIED", "NO_INFO"]), apps.length),
     activeApplications: apps.length - count(apps, ["ACCEPTED", "REJECTED", "WITHDRAWN"]),
-    thisMonthApplications: apps.filter((app) => !app.appliedAtUnknown && Date.parse(app.appliedAt) >= monthStart).length,
+    thisMonthApplications: apps.filter((app) => !app.appliedAtUnknown && Date.parse(app.appliedAt) >= monthStart)
+      .length,
     lastMonthApplications: apps.filter((app) => {
       const at = Date.parse(app.appliedAt);
       return !app.appliedAtUnknown && at >= lastMonthStart && at < monthStart;
@@ -42,14 +54,21 @@ export async function getPlatformPerformance() {
     group.push(app);
     grouped.set(app.platform, group);
   }
-  return [...grouped].map(([platform, apps]) => {
-    const interviews = count(apps, INTERVIEW_STAGE_STATUSES);
-    const offers = count(apps, OFFER_STAGE_STATUSES);
-    return {
-      platform, applications: apps.length, interviews, offers, rejections: count(apps, ["REJECTED"]),
-      interviewRate: ratio(interviews, apps.length), offerRate: ratio(offers, apps.length),
-    };
-  }).sort((a, b) => b.applications - a.applications);
+  return [...grouped]
+    .map(([platform, apps]) => {
+      const interviews = count(apps, INTERVIEW_STAGE_STATUSES);
+      const offers = count(apps, OFFER_STAGE_STATUSES);
+      return {
+        platform,
+        applications: apps.length,
+        interviews,
+        offers,
+        rejections: count(apps, ["REJECTED"]),
+        interviewRate: ratio(interviews, apps.length),
+        offerRate: ratio(offers, apps.length),
+      };
+    })
+    .sort((a, b) => b.applications - a.applications);
 }
 
 const monthKey = (date: Date) => date.getFullYear() * 12 + date.getMonth();
@@ -57,8 +76,12 @@ export async function getApplicationsPerMonth(months = 6) {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - months + 1, 1);
   const data = Array.from({ length: months }, (_, index) => ({
-    month: new Date(start.getFullYear(), start.getMonth() + index, 1).toLocaleString("en-GB", { month: "short", year: "2-digit" }),
-    applications: 0, interviews: 0,
+    month: new Date(start.getFullYear(), start.getMonth() + index, 1).toLocaleString("en-GB", {
+      month: "short",
+      year: "2-digit",
+    }),
+    applications: 0,
+    interviews: 0,
   }));
   for (const app of await submitted()) {
     if (app.appliedAtUnknown) continue;
@@ -70,8 +93,8 @@ export async function getApplicationsPerMonth(months = 6) {
   return data;
 }
 
-const dayKey = (date: Date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-  .map((part) => String(part).padStart(2, "0")).join("-");
+const dayKey = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 export async function getDailyActivity(days = 168) {
   const counts = new Map<string, number>();
   for (const app of await submitted()) {
@@ -88,9 +111,13 @@ export async function getDailyActivity(days = 168) {
 
 export async function getStatusDistribution() {
   const apps = await entries();
-  return (Object.keys(STATUS_LABEL) as ApplicationStatus[]).map((status) => ({
-    status, label: STATUS_LABEL[status], count: count(apps, [status]),
-  })).filter((entry) => entry.count);
+  return (Object.keys(STATUS_LABEL) as ApplicationStatus[])
+    .map((status) => ({
+      status,
+      label: STATUS_LABEL[status],
+      count: count(apps, [status]),
+    }))
+    .filter((entry) => entry.count);
 }
 
 export async function getConversionFunnel() {
@@ -101,7 +128,6 @@ export async function getConversionFunnel() {
     return { stage, label: STATUS_LABEL[stage], count, rate: ratio(count, apps.length) };
   });
 }
-
 
 export type MonthlyPoint = Awaited<ReturnType<typeof getApplicationsPerMonth>>[number];
 export type DailyActivityPoint = Awaited<ReturnType<typeof getDailyActivity>>[number];

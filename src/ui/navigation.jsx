@@ -56,11 +56,27 @@ export function notFound() {
 /** @param {import("react").ComponentProps<"a">} props */
 export default function Link({ href, onClick, target, ...props }) {
   const local = typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
-  return <a {...props} href={local ? "#" + href : href} target={target} onClick={(event) => {
-    onClick?.(event);
-    if (!local || event.defaultPrevented || target || event.button !== 0 ||
-      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    router.push(href);
-  }} />;
+  return (
+    <a
+      {...props}
+      href={local ? "#" + href : href}
+      target={target}
+      onClick={(event) => {
+        onClick?.(event);
+        if (
+          !local ||
+          event.defaultPrevented ||
+          target ||
+          event.button !== 0 ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey
+        )
+          return;
+        event.preventDefault();
+        router.push(href);
+      }}
+    />
+  );
 }

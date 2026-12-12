@@ -9,9 +9,7 @@ export function ApplicationFilters() {
   const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [q, setQ] = useState(params.get("q") ?? "");
-  const [showDates, setShowDates] = useState(
-    Boolean(params.get("from") || params.get("to")),
-  );
+  const [showDates, setShowDates] = useState(Boolean(params.get("from") || params.get("to")));
 
   useEffect(() => {
     setQ(params.get("q") ?? "");
@@ -35,9 +33,7 @@ export function ApplicationFilters() {
   const activeStatus = params.get("status") ?? "";
   const activeFrom = params.get("from") ?? "";
   const activeTo = params.get("to") ?? "";
-  const hasFilters = Boolean(
-    params.get("q") || activePlatform || activeStatus || activeFrom || activeTo,
-  );
+  const hasFilters = Boolean(params.get("q") || activePlatform || activeStatus || activeFrom || activeTo);
 
   return (
     <div className="mb-4 space-y-2.5">
@@ -148,19 +144,13 @@ export function ApplicationFilters() {
             </button>
           )}
 
-          {isPending && (
-            <span className="text-xs text-slate-400 dark:text-zinc-500">
-              Updating…
-            </span>
-          )}
+          {isPending && <span className="text-xs text-slate-400 dark:text-zinc-500">Updating…</span>}
         </div>
       </div>
 
       {showDates && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#16171C]">
-          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-            Applied between:
-          </span>
+          <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">Applied between:</span>
           <input
             type="date"
             className="input !w-auto !py-1 !text-xs"

@@ -19,9 +19,11 @@ function readRootProps(html) {
 
 // Also injected directly into a loaded job page, so all parsing stays self-contained.
 function readIndeedFields(expectedKey, rootProps = globalThis._rootProps) {
-  const clean = (value, max = 100) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
+  const clean = (value, max = 100) =>
+    typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
   function formatSalary(models, header) {
-    const label = models.map((model) => clean(typeof model === "string" ? model : model?.formattedText || model?.label))
+    const label = models
+      .map((model) => clean(typeof model === "string" ? model : model?.formattedText || model?.label))
       .find((value) => /\d/.test(value));
     if (label) return label;
     const currency = header?.salaryCurrency;
@@ -33,10 +35,19 @@ function readIndeedFields(expectedKey, rootProps = globalThis._rootProps) {
     if (!amounts.length) return "";
     const formatter = new Intl.NumberFormat(currency === "IDR" ? "id-ID" : "en", { style: "currency", currency });
     const prefix = valid(min) && !valid(max) ? "From " : valid(max) && !valid(min) ? "Up to " : "";
-    const period = ({
-      HOUR: "hour", HOURLY: "hour", DAY: "day", DAILY: "day", WEEK: "week", WEEKLY: "week",
-      MONTH: "month", MONTHLY: "month", YEAR: "year", YEARLY: "year", ANNUAL: "year",
-    })[clean(header.salaryType).toUpperCase()];
+    const period = {
+      HOUR: "hour",
+      HOURLY: "hour",
+      DAY: "day",
+      DAILY: "day",
+      WEEK: "week",
+      WEEKLY: "week",
+      MONTH: "month",
+      MONTHLY: "month",
+      YEAR: "year",
+      YEARLY: "year",
+      ANNUAL: "year",
+    }[clean(header.salaryType).toUpperCase()];
     return prefix + amounts.map((amount) => formatter.format(amount)).join(" – ") + (period ? " / " + period : "");
   }
   const page = rootProps?.preloadedVJData;
@@ -45,12 +56,20 @@ function readIndeedFields(expectedKey, rootProps = globalThis._rootProps) {
   const key = page?.jobKey ?? summary?.jobKey;
   if (typeof key !== "string" || key.toLowerCase() !== expectedKey || !job) return {};
   const section = job.jobDescriptionSectionModel?.jobDetailsSection;
-  const types = [summary?.jobTypeAndShiftSectionApp?.jobType, section?.jobTypes, job.jobMetadataHeaderModel?.jobType]
-    .map((source) => [source].flat().map((type) => clean(typeof type === "string" ? type : type?.label)).filter(Boolean))
-    .find((values) => values.length) ?? [];
+  const types =
+    [summary?.jobTypeAndShiftSectionApp?.jobType, section?.jobTypes, job.jobMetadataHeaderModel?.jobType]
+      .map((source) =>
+        [source]
+          .flat()
+          .map((type) => clean(typeof type === "string" ? type : type?.label))
+          .filter(Boolean),
+      )
+      .find((values) => values.length) ?? [];
   return {
     employmentType: clean([...new Set(types)].join(", ")),
-    salary: clean(formatSalary([summary?.salary, section?.salaryInfoModel, page.salaryInfoModel], job.jobInfoHeaderModel)),
+    salary: clean(
+      formatSalary([summary?.salary, section?.salaryInfoModel, page.salaryInfoModel], job.jobInfoHeaderModel),
+    ),
     location: clean(job.jobInfoHeaderModel?.formattedLocation, 200),
   };
 }
@@ -62,11 +81,21 @@ export function readIndeedPostingDetails(html, expectedKey) {
 function matchingPostingUrl(key, rawUrl) {
   try {
     const url = new URL(rawUrl);
-    if (url.protocol === "https:" && !url.port && /^(?:id|www)\.indeed\.com$/.test(url.hostname) &&
-      /^\/viewjob\/?$/.test(url.pathname) && url.searchParams.get("jk")?.toLowerCase() === key) {
+    if (
+      url.protocol === "https:" &&
+      !url.port &&
+      /^(?:id|www)\.indeed\.com$/.test(url.hostname) &&
+      /^\/viewjob\/?$/.test(url.pathname) &&
+      url.searchParams.get("jk")?.toLowerCase() === key
+    ) {
       const language = url.searchParams.get("hl");
-      return "https://" + url.hostname + "/viewjob?jk=" + key +
-        (language && /^[a-z]{2}(?:-[a-z]{2})?$/i.test(language) ? "&hl=" + language : "");
+      return (
+        "https://" +
+        url.hostname +
+        "/viewjob?jk=" +
+        key +
+        (language && /^[a-z]{2}(?:-[a-z]{2})?$/i.test(language) ? "&hl=" + language : "")
+      );
     }
   } catch {
     // Some entries only provide a job key.
@@ -76,7 +105,9 @@ function matchingPostingUrl(key, rawUrl) {
 async function fetchPosting(key, url, signal) {
   try {
     const response = await fetch(url, {
-      credentials: "include", signal, redirect: "error",
+      credentials: "include",
+      signal,
+      redirect: "error",
     });
     if (response.ok) return { fields: readIndeedPostingDetails(await response.text(), key) };
     if (response.status === 403 || response.status === 429) return { fields: {}, status: response.status };
@@ -90,8 +121,12 @@ export async function loadIndeedCaptureDetails(key, { needsSalary, needsType }) 
   if (!jobKeyPattern.test(key)) return {};
   const signal = AbortSignal.timeout(6_000);
   const first = await fetchPosting(key, "https://id.indeed.com/viewjob?jk=" + key, signal);
-  if (first.status || signal.aborted ||
-    ((!needsSalary || first.fields.salary) && (!needsType || first.fields.employmentType))) return first.fields;
+  if (
+    first.status ||
+    signal.aborted ||
+    ((!needsSalary || first.fields.salary) && (!needsType || first.fields.employmentType))
+  )
+    return first.fields;
   const second = await fetchPosting(key, "https://www.indeed.com/viewjob?jk=" + key, signal);
   return {
     salary: first.fields.salary || second.fields.salary,
@@ -109,7 +144,10 @@ async function readPostingTab(key, url, windowId, signal) {
       const tab = await chrome.tabs.get(tabId);
       if (tab.status === "complete" && matchingPostingUrl(key, tab.url)) {
         const [entry] = await chrome.scripting.executeScript({
-          target: { tabId }, world: "MAIN", func: readIndeedFields, args: [key],
+          target: { tabId },
+          world: "MAIN",
+          func: readIndeedFields,
+          args: [key],
         });
         return entry?.result ?? {};
       }
@@ -145,26 +183,30 @@ export async function loadIndeedPostingDetails(jobs, windowId) {
     if (result.status) blockedOrigins.set(origin, result.status);
     return result;
   }
-  await Promise.all(Array.from({ length: Math.min(urls.size, 3) }, async () => {
-    for (const [key, { url, needsLocation }] of queue) {
-      if (deadline.aborted) return;
-      const primary = await fetchForSync(key, url);
-      const { fields } = primary;
-      const alternate = url.startsWith("https://id.") ? "www" : "id";
-      const tryAlternate = !primary.status && (!hasDetails(fields) || (needsLocation && !fields.location));
-      const second = tryAlternate && !deadline.aborted
-        ? await fetchForSync(key, "https://" + alternate + ".indeed.com/viewjob?jk=" + key) : { fields: {} };
-      const blocked = primary.status === 403 || second.status === 403;
-      const throttled = primary.status === 429 || second.status === 429;
-      const fromTab = blocked && !throttled && !deadline.aborted
-        ? await readPostingTab(key, url, windowId, deadline) : {};
-      const result = {
-        employmentType: fields.employmentType || second.fields.employmentType || fromTab.employmentType,
-        salary: fields.salary || second.fields.salary || fromTab.salary,
-        location: fields.location || second.fields.location || fromTab.location,
-      };
-      if (hasDetails(result)) details.set(key, result);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(urls.size, 3) }, async () => {
+      for (const [key, { url, needsLocation }] of queue) {
+        if (deadline.aborted) return;
+        const primary = await fetchForSync(key, url);
+        const { fields } = primary;
+        const alternate = url.startsWith("https://id.") ? "www" : "id";
+        const tryAlternate = !primary.status && (!hasDetails(fields) || (needsLocation && !fields.location));
+        const second =
+          tryAlternate && !deadline.aborted
+            ? await fetchForSync(key, "https://" + alternate + ".indeed.com/viewjob?jk=" + key)
+            : { fields: {} };
+        const blocked = primary.status === 403 || second.status === 403;
+        const throttled = primary.status === 429 || second.status === 429;
+        const fromTab =
+          blocked && !throttled && !deadline.aborted ? await readPostingTab(key, url, windowId, deadline) : {};
+        const result = {
+          employmentType: fields.employmentType || second.fields.employmentType || fromTab.employmentType,
+          salary: fields.salary || second.fields.salary || fromTab.salary,
+          location: fields.location || second.fields.location || fromTab.location,
+        };
+        if (hasDetails(result)) details.set(key, result);
+      }
+    }),
+  );
   return details;
 }

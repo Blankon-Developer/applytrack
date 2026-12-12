@@ -35,7 +35,9 @@ export function recoveryCode() {
 }
 
 export function normalizeCode(code) {
-  const normalized = String(code ?? "").replace(/[\s-]/g, "").toUpperCase();
+  const normalized = String(code ?? "")
+    .replace(/[\s-]/g, "")
+    .toUpperCase();
   if (!/^[0-9A-F]{32}$/.test(normalized)) throw new Error("Enter your complete recovery code.");
   return normalized;
 }
@@ -68,7 +70,9 @@ function derivedKey(secret, salt, params) {
 async function seal(key, value, purpose) {
   const iv = random(12);
   const encrypted = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: encoder.encode(purpose) }, key, value,
+    { name: "AES-GCM", iv, additionalData: encoder.encode(purpose) },
+    key,
+    value,
   );
   return { iv: base64(iv), ciphertext: base64(new Uint8Array(encrypted)) };
 }
@@ -76,7 +80,9 @@ async function seal(key, value, purpose) {
 function open(key, envelope, purpose) {
   const iv = bytes(envelope.iv, 12);
   return crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: encoder.encode(purpose) }, key, bytes(envelope.ciphertext),
+    { name: "AES-GCM", iv, additionalData: encoder.encode(purpose) },
+    key,
+    bytes(envelope.ciphertext),
   );
 }
 
@@ -89,7 +95,7 @@ export async function protect(secret, value, purpose) {
   const salt = random(16);
   const key = await derivedKey(secret, salt, ARGON2ID);
   const context = envelopeContext(purpose, ENVELOPE_VERSION, ARGON2ID);
-  return { v: ENVELOPE_VERSION, kdf: { ...ARGON2ID }, salt: base64(salt), ...await seal(key, value, context) };
+  return { v: ENVELOPE_VERSION, kdf: { ...ARGON2ID }, salt: base64(salt), ...(await seal(key, value, context)) };
 }
 
 export async function unprotect(secret, envelope, purpose) {
@@ -120,9 +126,7 @@ export async function createBackup(passphrase, data) {
   return {
     format: "applytrack-backup",
     version: BACKUP_VERSION,
-    payload: await protect(
-      requirePassphrase(passphrase), encoder.encode(JSON.stringify(data)), "applytrack-backup-v1",
-    ),
+    payload: await protect(requirePassphrase(passphrase), encoder.encode(JSON.stringify(data)), "applytrack-backup-v1"),
   };
 }
 

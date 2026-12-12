@@ -50,9 +50,7 @@ async function glintsGetJson(path, signal) {
   if (res.status === 403) {
     const text = await res.text().catch(() => "");
     if (/^\s*<!doctype/i.test(text)) {
-      throw new Error(
-        "Glints firewall blocked this request — open glints.com in this browser and retry",
-      );
+      throw new Error("Glints firewall blocked this request — open glints.com in this browser and retry");
     }
     throw new Error("Glints session expired — open glints.com and log in");
   }
@@ -63,7 +61,7 @@ async function glintsGetJson(path, signal) {
 }
 
 export async function findRecentGlintsApplication(title, company, observedAt) {
-  const clean = (value) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "";
+  const clean = (value) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "");
   const expectedTitle = clean(title);
   const expectedCompany = clean(company);
   const observed = Date.parse(observedAt);
@@ -76,36 +74,63 @@ export async function findRecentGlintsApplication(title, company, observedAt) {
   const margin = 10 * 60_000;
   const shortlist = rows.filter((row) => {
     const job = row?.job ?? row?.links?.job;
-    return clean(job?.title) === expectedTitle &&
+    return (
+      clean(job?.title) === expectedTitle &&
       Math.abs(Date.parse(row?.createdAt) - observed) <= margin &&
-      typeof row?.id === "string" && UUID_RE.test(row.id);
+      typeof row?.id === "string" &&
+      UUID_RE.test(row.id)
+    );
   });
   if (!shortlist.length || shortlist.length > 3) return undefined;
-  const details = (await Promise.all(shortlist.map((row) =>
-    glintsGetJson(`/api/me/applications/${row.id}?includeApplicationStatusTracking=true&include=${detailInclude()}`, AbortSignal.timeout(5_000))
-      .catch(() => undefined)))).filter(Boolean);
-  const companyIds = [...new Set(details.map((entry) => {
-    const job = entry?.data?.job ?? entry?.data?.links?.job;
-    const inlineCompany = job?.company ?? job?.links?.company;
-    return job?.CompanyId ?? inlineCompany?.id;
-  }).filter((id) => typeof id === "string" && UUID_RE.test(id)))];
+  const details = (
+    await Promise.all(
+      shortlist.map((row) =>
+        glintsGetJson(
+          `/api/me/applications/${row.id}?includeApplicationStatusTracking=true&include=${detailInclude()}`,
+          AbortSignal.timeout(5_000),
+        ).catch(() => undefined),
+      ),
+    )
+  ).filter(Boolean);
+  const companyIds = [
+    ...new Set(
+      details
+        .map((entry) => {
+          const job = entry?.data?.job ?? entry?.data?.links?.job;
+          const inlineCompany = job?.company ?? job?.links?.company;
+          return job?.CompanyId ?? inlineCompany?.id;
+        })
+        .filter((id) => typeof id === "string" && UUID_RE.test(id)),
+    ),
+  ];
   const companies = [];
   if (companyIds.length) {
     const attributes = encodeURIComponent(JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]));
     const where = encodeURIComponent(JSON.stringify({ id: { $in: companyIds } }));
-    companies.push(await glintsGetJson(
-      `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`, AbortSignal.timeout(5_000),
-    ).catch(() => undefined));
+    companies.push(
+      await glintsGetJson(
+        `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
+        AbortSignal.timeout(5_000),
+      ).catch(() => undefined),
+    );
   }
-  const matches = aggregateGlintsPayloads({ list: shortlist, details, companies }).candidates.filter((row) =>
-    clean(row.jobTitle) === expectedTitle && clean(row.companyName) === expectedCompany &&
-    Math.abs(Date.parse(row.appliedAt) - observed) <= margin);
+  const matches = aggregateGlintsPayloads({ list: shortlist, details, companies }).candidates.filter(
+    (row) =>
+      clean(row.jobTitle) === expectedTitle &&
+      clean(row.companyName) === expectedCompany &&
+      Math.abs(Date.parse(row.appliedAt) - observed) <= margin,
+  );
   return matches.length === 1 ? matches[0] : undefined;
 }
 
 export async function findGlintsSubmittedApplication(jobId, applicationId, appliedAt) {
-  if (!UUID_RE.test(jobId ?? "") || !UUID_RE.test(applicationId ?? "") ||
-    typeof appliedAt !== "string" || !Number.isFinite(Date.parse(appliedAt))) return undefined;
+  if (
+    !UUID_RE.test(jobId ?? "") ||
+    !UUID_RE.test(applicationId ?? "") ||
+    typeof appliedAt !== "string" ||
+    !Number.isFinite(Date.parse(appliedAt))
+  )
+    return undefined;
   const submittedAt = Date.parse(appliedAt);
   let detail;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -116,25 +141,32 @@ export async function findGlintsSubmittedApplication(jobId, applicationId, appli
     const row = detail?.data;
     const job = row?.job ?? row?.links?.job;
     const createdAt = Date.parse(row?.createdAt);
-    if (row?.id === applicationId && job?.id === jobId &&
-      Number.isFinite(createdAt) && Math.abs(createdAt - submittedAt) <= 5 * 60_000) break;
+    if (
+      row?.id === applicationId &&
+      job?.id === jobId &&
+      Number.isFinite(createdAt) &&
+      Math.abs(createdAt - submittedAt) <= 5 * 60_000
+    )
+      break;
     detail = undefined;
     if (attempt < 2) await sleep(250 * (attempt + 1));
   }
   const row = detail?.data;
   const job = row?.job ?? row?.links?.job;
-  if (row?.id !== applicationId || job?.id !== jobId ||
-    Math.abs(Date.parse(row.createdAt) - submittedAt) > 5 * 60_000) return undefined;
+  if (row?.id !== applicationId || job?.id !== jobId || Math.abs(Date.parse(row.createdAt) - submittedAt) > 5 * 60_000)
+    return undefined;
   const inlineCompany = job.company ?? job.links?.company;
   const companyId = job.CompanyId ?? inlineCompany?.id;
   const companies = [];
   if (typeof companyId === "string" && UUID_RE.test(companyId)) {
     const attributes = encodeURIComponent(JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]));
     const where = encodeURIComponent(JSON.stringify({ id: { $in: [companyId] } }));
-    companies.push(await glintsGetJson(
-      `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
-      AbortSignal.timeout(5_000),
-    ).catch(() => undefined));
+    companies.push(
+      await glintsGetJson(
+        `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
+        AbortSignal.timeout(5_000),
+      ).catch(() => undefined),
+    );
   }
   const [candidate] = aggregateGlintsPayloads({ list: [], details: [detail], companies }).candidates;
   return candidate?.companyName !== "Unknown Company" ? candidate : undefined;
@@ -144,20 +176,22 @@ function hasReadableGlintsLocation(job) {
   const location = job?.location;
   const hasText = (value) => typeof value === "string" && Boolean(value.trim());
   return Boolean(
-    hasText(job?.links?.city?.name)
-    || hasText(location?.name)
-    || hasText(location?.defaultName)
-    || (Array.isArray(location?.parents) &&
-      location.parents.some((parent) => [2, 3, 4].includes(parent?.level) &&
-        (hasText(parent?.name) || hasText(parent?.defaultName))))
-    || hasText(job?.country?.name),
+    hasText(job?.links?.city?.name) ||
+    hasText(location?.name) ||
+    hasText(location?.defaultName) ||
+    (Array.isArray(location?.parents) &&
+      location.parents.some(
+        (parent) => [2, 3, 4].includes(parent?.level) && (hasText(parent?.name) || hasText(parent?.defaultName)),
+      )) ||
+    hasText(job?.country?.name),
   );
 }
 
 async function pullGlintsPayloads(knownLocationJobIds = []) {
   const knownJobIds = new Set(
-    (Array.isArray(knownLocationJobIds) ? knownLocationJobIds : [])
-      .filter((id) => typeof id === "string" && UUID_RE.test(id)),
+    (Array.isArray(knownLocationJobIds) ? knownLocationJobIds : []).filter(
+      (id) => typeof id === "string" && UUID_RE.test(id),
+    ),
   );
   const list = [];
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -189,33 +223,23 @@ async function pullGlintsPayloads(knownLocationJobIds = []) {
   }
 
   const companies = [];
-  const attributes = encodeURIComponent(
-    JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]),
-  );
+  const attributes = encodeURIComponent(JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]));
   const companyChunk = [];
   for (const id of companyIds) {
     companyChunk.push(id);
     if (companyChunk.length === 40) {
-      const where = encodeURIComponent(
-        JSON.stringify({ id: { $in: companyChunk.slice() } }),
-      );
+      const where = encodeURIComponent(JSON.stringify({ id: { $in: companyChunk.slice() } }));
       companies.push(
-        await glintsGetJson(
-          `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
-        ),
+        await glintsGetJson(`/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`),
       );
       companyChunk.length = 0;
       await sleep(PULL_DELAY_MS);
     }
   }
   if (companyChunk.length) {
-    const where = encodeURIComponent(
-      JSON.stringify({ id: { $in: companyChunk.slice() } }),
-    );
+    const where = encodeURIComponent(JSON.stringify({ id: { $in: companyChunk.slice() } }));
     companies.push(
-      await glintsGetJson(
-        `/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`,
-      ),
+      await glintsGetJson(`/api/companies?includeHierarchicalLocation=true&attributes=${attributes}&where=${where}`),
     );
   }
 
@@ -237,26 +261,26 @@ async function pullGlintsPayloads(knownLocationJobIds = []) {
   }
 
   const jobLocations = [];
-  const missingLocationIds = [...jobIds]
-    .filter((id) => !knownJobIds.has(id))
-    .slice(0, MAX_JOB_LOCATION_LOOKUPS);
+  const missingLocationIds = [...jobIds].filter((id) => !knownJobIds.has(id)).slice(0, MAX_JOB_LOCATION_LOOKUPS);
   const locationDeadline = Date.now() + 35_000;
   for (let start = 0; start < missingLocationIds.length; start += JOB_LOCATION_CONCURRENCY) {
     const remaining = locationDeadline - Date.now();
     if (remaining <= 0) break;
     const batch = missingLocationIds.slice(start, start + JOB_LOCATION_CONCURRENCY);
-    const results = await Promise.all(batch.map(async (id) => {
-      try {
-        const json = await glintsGetJson(
-          `/api/v2/job/${id}`,
-          AbortSignal.timeout(Math.min(JOB_LOCATION_TIMEOUT_MS, remaining)),
-        );
-        return json?.data?.id === id ? json.data : undefined;
-      } catch {
-        // Location enrichment is optional; keep the applications and timelines.
-        return undefined;
-      }
-    }));
+    const results = await Promise.all(
+      batch.map(async (id) => {
+        try {
+          const json = await glintsGetJson(
+            `/api/v2/job/${id}`,
+            AbortSignal.timeout(Math.min(JOB_LOCATION_TIMEOUT_MS, remaining)),
+          );
+          return json?.data?.id === id ? json.data : undefined;
+        } catch {
+          // Location enrichment is optional; keep the applications and timelines.
+          return undefined;
+        }
+      }),
+    );
     jobLocations.push(...results.filter(Boolean));
     if (start + JOB_LOCATION_CONCURRENCY < missingLocationIds.length) {
       await sleep(PULL_DELAY_MS);
@@ -289,7 +313,10 @@ async function readKalibrrApplications(enrichDetails = false) {
       return { error: "Open a tab where you are signed in to Kalibrr as a job seeker, then try again." };
     }
     if (response.status === 404) {
-      return { error: "This Kalibrr site does not serve the candidate application list. Switch to your signed-in job seeker tab." };
+      return {
+        error:
+          "This Kalibrr site does not serve the candidate application list. Switch to your signed-in job seeker tab.",
+      };
     }
     if (!response.ok) return { error: `Kalibrr returned HTTP ${response.status}.` };
     rows = await response.json();
@@ -298,7 +325,7 @@ async function readKalibrrApplications(enrichDetails = false) {
   }
 
   if (!Array.isArray(rows)) return { error: "Kalibrr did not return an applications list. Sign in and try again." };
-  const text = (value, max = 200) => typeof value === "string" ? value.trim().slice(0, max) : "";
+  const text = (value, max = 200) => (typeof value === "string" ? value.trim().slice(0, max) : "");
   const lifecycle = (job) => {
     const endTime = Date.parse(job?.application_end_date);
     const deadlinePassed = Number.isFinite(endTime) && endTime < Date.now();
@@ -326,10 +353,14 @@ async function readKalibrrApplications(enrichDetails = false) {
     const companyCode = text(job?.company?.code) || text(job?.company_info?.code);
     const slug = text(job?.slug);
     const appliedAt = Date.parse(row?.date_application_completed);
-    if (!/^\d{1,24}$/.test(id) || !jobTitle || !companyName || !companyCode || !slug ||
-      !Number.isFinite(appliedAt)) continue;
+    if (!/^\d{1,24}$/.test(id) || !jobTitle || !companyName || !companyCode || !slug || !Number.isFinite(appliedAt))
+      continue;
     const candidate = {
-      id, jobTitle, companyName, companyCode, slug,
+      id,
+      jobTitle,
+      companyName,
+      companyCode,
+      slug,
       appliedAt: new Date(appliedAt).toISOString(),
       platformStatus: text(row.state_category?.name, 100) || "Application Complete",
       ...metadata(job),
@@ -340,42 +371,49 @@ async function readKalibrrApplications(enrichDetails = false) {
   if (enrichDetails) {
     const queue = [...jobs.values()].filter((job) => !job.tenure || job.salaryShown !== true || !job.location).values();
     const timeout = AbortSignal.timeout(12_000);
-    await Promise.all(Array.from({ length: Math.min(jobs.size, 6) }, async () => {
-      for (const candidate of queue) {
-        if (timeout.aborted) break;
-        try {
-          const response = await fetch("/kjp/jobs/" + candidate.id, {
-            credentials: "same-origin", redirect: "error", signal: timeout,
-            headers: { Accept: "application/json" },
-          });
-          if (!response.ok) continue;
-          const job = await response.json();
-          if (String(job?.id) === candidate.id) {
-            const details = metadata(job);
-            Object.assign(candidate, details, { location: details.location || candidate.location });
-            const detailLifecycle = lifecycle(job);
-            if (candidate.jobClosed === undefined || detailLifecycle.jobClosed === true) {
-              Object.assign(candidate, detailLifecycle);
+    await Promise.all(
+      Array.from({ length: Math.min(jobs.size, 6) }, async () => {
+        for (const candidate of queue) {
+          if (timeout.aborted) break;
+          try {
+            const response = await fetch("/kjp/jobs/" + candidate.id, {
+              credentials: "same-origin",
+              redirect: "error",
+              signal: timeout,
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) continue;
+            const job = await response.json();
+            if (String(job?.id) === candidate.id) {
+              const details = metadata(job);
+              Object.assign(candidate, details, { location: details.location || candidate.location });
+              const detailLifecycle = lifecycle(job);
+              if (candidate.jobClosed === undefined || detailLifecycle.jobClosed === true) {
+                Object.assign(candidate, detailLifecycle);
+              }
             }
+          } catch {
+            // The main list remains usable if job details are unavailable.
           }
-        } catch {
-          // The main list remains usable if job details are unavailable.
         }
-      }
-    }));
+      }),
+    );
   }
   return { jobs: [...jobs.values()], skipped: rows.length - jobs.size };
 }
 
 function readLinkedInTrackerJobs(stage) {
-  if (!/^\/jobs-tracker\/?$/.test(location.pathname) ||
-    new URLSearchParams(location.search).get("stage") !== stage) return null;
+  if (!/^\/jobs-tracker\/?$/.test(location.pathname) || new URLSearchParams(location.search).get("stage") !== stage)
+    return null;
 
   const root = document.querySelector("main, [role='main']") ?? document.body;
   const jobLinkSelector = "a[href*='/jobs/view/']";
   const jobs = new Map();
-  const linesOf = (element) => (element.innerText ?? "").split(/\r?\n/)
-    .map((line) => line.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const linesOf = (element) =>
+    (element.innerText ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim().replace(/\s+/g, " "))
+      .filter(Boolean);
   function readAppliedAt(row, titleIndex) {
     if (stage !== "applied") return {};
     for (const time of row.querySelectorAll("time[datetime]")) {
@@ -396,20 +434,45 @@ function readLinkedInTrackerJobs(stage) {
       if (relative) {
         const indonesian = /\byang lalu$/i.test(label);
         const units = {
-          m: 1, min: 1, mins: 1, minute: 1, minutes: 1, menit: 1,
-          j: 60, jam: 60, hour: 60, hours: 60,
-          h: indonesian ? 1440 : 60, hr: indonesian ? 1440 : 60,
-          d: 1440, day: 1440, days: 1440, hari: 1440,
-          w: 10080, week: 10080, weeks: 10080, mgg: 10080, minggu: 10080,
-          mo: 43200, month: 43200, months: 43200, bln: 43200, bulan: 43200,
-          yr: 525600, year: 525600, years: 525600, thn: 525600, tahun: 525600,
+          m: 1,
+          min: 1,
+          mins: 1,
+          minute: 1,
+          minutes: 1,
+          menit: 1,
+          j: 60,
+          jam: 60,
+          hour: 60,
+          hours: 60,
+          h: indonesian ? 1440 : 60,
+          hr: indonesian ? 1440 : 60,
+          d: 1440,
+          day: 1440,
+          days: 1440,
+          hari: 1440,
+          w: 10080,
+          week: 10080,
+          weeks: 10080,
+          mgg: 10080,
+          minggu: 10080,
+          mo: 43200,
+          month: 43200,
+          months: 43200,
+          bln: 43200,
+          bulan: 43200,
+          yr: 525600,
+          year: 525600,
+          years: 525600,
+          thn: 525600,
+          tahun: 525600,
         };
         const minutes = Number(relative[1]) * (units[relative[2].toLowerCase()] ?? NaN);
         if (Number.isFinite(minutes) && minutes <= 100 * 525600) {
           return { appliedAt: new Date(Date.now() - minutes * 60_000).toISOString(), appliedAtApproximate: true };
         }
       }
-      const match = label.match(/^(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?$/i) ??
+      const match =
+        label.match(/^(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?$/i) ??
         label.match(/^([a-z]+)\s+(\d{1,2})(?:,?\s+(\d{4}))?$/i);
       if (!match) continue;
       const [day, rawMonth] = /^\d/.test(match[1]) ? [Number(match[1]), match[2]] : [Number(match[2]), match[1]];
@@ -418,7 +481,7 @@ function readLinkedInTrackerJobs(stage) {
       if (month < 0) continue;
       const now = new Date();
       let year = match[3] ? Number(match[3]) : now.getFullYear();
-      if (!match[3] && (month > now.getMonth() || month === now.getMonth() && day > now.getDate())) year--;
+      if (!match[3] && (month > now.getMonth() || (month === now.getMonth() && day > now.getDate()))) year--;
       const date = new Date(year, month, day, 12);
       if (date.getMonth() === month && date.getDate() === day) return { appliedAt: date.toISOString() };
     }
@@ -445,8 +508,9 @@ function readLinkedInTrackerJobs(stage) {
     let jobLocation;
     let applied = {};
     for (let node = element, depth = 0; node && node !== root && depth < 6; node = node.parentElement, depth++) {
-      const postingIds = new Set([...node.querySelectorAll(jobLinkSelector)]
-        .map((link) => postingId(link.href)).filter(Boolean));
+      const postingIds = new Set(
+        [...node.querySelectorAll(jobLinkSelector)].map((link) => postingId(link.href)).filter(Boolean),
+      );
       if (postingIds.size > 1) break;
       const lines = linesOf(node);
       const titleIndex = lines.findIndex((line) => cleanTitle(line) === jobTitle);
@@ -481,8 +545,8 @@ function readLinkedInTrackerJobs(stage) {
     if (!fiberKey || !paragraph.getClientRects().length) continue;
     for (let fiber = paragraph[fiberKey], depth = 0; fiber && depth < 20; fiber = fiber.return, depth++) {
       const props = fiber.memoizedProps;
-      if (props?.viewTrackingSpecs?.viewName !== "opportunity-tracker-job-details" ||
-        !Array.isArray(props.triggers)) continue;
+      if (props?.viewTrackingSpecs?.viewName !== "opportunity-tracker-job-details" || !Array.isArray(props.triggers))
+        continue;
       for (const trigger of props.triggers) {
         for (const action of trigger.action?.actions ?? []) {
           const id = postingId(action.value?.content?.url?.urlValue?.url);
@@ -497,9 +561,10 @@ function readLinkedInTrackerJobs(stage) {
   }
   if (jobs.size) return [...jobs.values()];
   if (jobLinks.length) return null;
-  const emptyPattern = stage === "clicked_apply"
-    ? /^(?:clicked apply|diklik lamar)\s*[·•]\s*0$/i
-    : /^(?:applied|dilamar)\s*[·•]\s*0$|^(?:no (?:applied jobs|applications) yet|you haven.t applied to any jobs yet|belum ada (?:pekerjaan yang dilamar|lamaran)|anda belum melamar pekerjaan apa pun)[.!]?$/i;
+  const emptyPattern =
+    stage === "clicked_apply"
+      ? /^(?:clicked apply|diklik lamar)\s*[·•]\s*0$/i
+      : /^(?:applied|dilamar)\s*[·•]\s*0$|^(?:no (?:applied jobs|applications) yet|you haven.t applied to any jobs yet|belum ada (?:pekerjaan yang dilamar|lamaran)|anda belum melamar pekerjaan apa pun)[.!]?$/i;
   const empty = linesOf(root).some((line) => emptyPattern.test(line));
   return empty ? [] : null;
 }

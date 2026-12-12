@@ -4,7 +4,18 @@ const $ = (selector) => document.querySelector(selector);
 const form = $("#capture-form");
 const statusBox = $("#status");
 const themeKey = "applytrack-theme";
-const fields = ["jobTitle", "companyName", "platform", "location", "employmentType", "salary", "jobUrl", "status", "appliedAt", "notes"];
+const fields = [
+  "jobTitle",
+  "companyName",
+  "platform",
+  "location",
+  "employmentType",
+  "salary",
+  "jobUrl",
+  "status",
+  "appliedAt",
+  "notes",
+];
 let dirty = false;
 let busy = false;
 const saveStatus = form.elements.namedItem("status");
@@ -57,7 +68,9 @@ async function readPage(refresh = false) {
     assignDraft(result?.draft ?? {});
     const hasJob = Boolean(result?.draft?.jobTitle || result?.draft?.companyName);
     $("#source-title").textContent = hasJob ? "Job details found" : "No job details found";
-    $("#source-detail").textContent = result?.warning || (hasJob ? "Check the fields and make any needed edits." : "Enter the details below to save this job manually.");
+    $("#source-detail").textContent =
+      result?.warning ||
+      (hasJob ? "Check the fields and make any needed edits." : "Enter the details below to save this job manually.");
   } catch (error) {
     $("#source-title").textContent = "Could not read the posting";
     $("#source-detail").textContent = "You can still enter the job details manually.";
@@ -67,7 +80,9 @@ async function readPage(refresh = false) {
   }
 }
 
-form.addEventListener("input", () => { dirty = true; });
+form.addEventListener("input", () => {
+  dirty = true;
+});
 function updateStatusFields() {
   const applied = saveStatus.value === "APPLIED";
   $("#applied-date").hidden = !applied;
@@ -82,9 +97,7 @@ form.addEventListener("submit", async (event) => {
   const data = new FormData(form);
   const status = String(data.get("status"));
   const appliedDate = String(data.get("appliedAt") || "");
-  const appliedAt = appliedDate
-    ? new Date(appliedDate + "T12:00:00").toISOString()
-    : new Date().toISOString();
+  const appliedAt = appliedDate ? new Date(appliedDate + "T12:00:00").toISOString() : new Date().toISOString();
   const payload = Object.fromEntries(fields.map((name) => [name, String(data.get(name) ?? "").trim()]));
   payload.status = status;
   payload.appliedAt = appliedAt;

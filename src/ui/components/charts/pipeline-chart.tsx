@@ -1,13 +1,4 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { STATUS_LABEL, STATUS_PIPELINE, statusChartColor, type ApplicationStatus } from "@/applications/status";
 import { useTheme } from "@/ui/components/theme/theme-provider";
 
@@ -58,12 +49,7 @@ export function PipelineChart({ data }: { data: { status: ApplicationStatus; cou
             formatter={(value) => [`${value}`, "Applications"]}
             contentStyle={tooltipStyle}
           />
-          <Bar
-            dataKey="count"
-            background={{ fill: trackFill, radius: 999 }}
-            radius={[999, 999, 999, 999]}
-            barSize={16}
-          >
+          <Bar dataKey="count" background={{ fill: trackFill, radius: 999 }} radius={[999, 999, 999, 999]} barSize={16}>
             {chartData.map((d, i) => (
               <Cell key={d.stage} fill={statusChartColor(d.stage, i)} />
             ))}

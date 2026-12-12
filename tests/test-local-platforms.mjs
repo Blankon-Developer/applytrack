@@ -20,14 +20,23 @@ test("Indeed sync reads a posting from a normal tab when the background request 
   const jobUrl = "https://id.indeed.com/viewjob?jk=" + jobKey + "&hl=en";
   const requested = [];
   const closed = [];
-  globalThis.fetch = async (url) => { requested.push(url); return new Response("", { status: 403 }); };
-  globalThis._rootProps = { preloadedVJData: {
-    jobKey,
-    jobInfoWrapperModel: { jobInfoModel: { structuredDataJobSummaryModel: {
-      jobTypeAndShiftSectionApp: { jobType: ["Contract", "Full-time"] },
-      salary: "Rp 6.000.000 per month",
-    } } },
-  } };
+  globalThis.fetch = async (url) => {
+    requested.push(url);
+    return new Response("", { status: 403 });
+  };
+  globalThis._rootProps = {
+    preloadedVJData: {
+      jobKey,
+      jobInfoWrapperModel: {
+        jobInfoModel: {
+          structuredDataJobSummaryModel: {
+            jobTypeAndShiftSectionApp: { jobType: ["Contract", "Full-time"] },
+            salary: "Rp 6.000.000 per month",
+          },
+        },
+      },
+    },
+  };
   globalThis.chrome = {
     tabs: {
       create: async (options) => {
@@ -35,7 +44,9 @@ test("Indeed sync reads a posting from a normal tab when the background request 
         return { id: 19 };
       },
       get: async () => ({ status: "complete", url: jobUrl }),
-      remove: async (id) => { closed.push(id); },
+      remove: async (id) => {
+        closed.push(id);
+      },
     },
     scripting: {
       executeScript: async ({ target, world, func, args }) => {
@@ -58,23 +69,35 @@ test("Indeed sync reads a posting from a normal tab when the background request 
 
 test("Indeed sync opens My Jobs in the background and cleans up its temporary tab", async (t) => {
   const originalChrome = globalThis.chrome;
-  t.after(() => { globalThis.chrome = originalChrome; });
+  t.after(() => {
+    globalThis.chrome = originalChrome;
+  });
   const tabsOpened = [];
   const tabsClosed = [];
   const syncTab = { id: 12, url: "https://myjobs.indeed.com/applied", status: "complete" };
   const jobs = [{ status: "APPLIED", jobKey: "1234567890abcdef" }];
   let redirected = false;
-  globalThis.chrome = { tabs: {
-    create: async (options) => { tabsOpened.push(options); return syncTab; },
-    get: async () => redirected ? { ...syncTab, url: "https://secure.indeed.com/auth" } : syncTab,
-    sendMessage: async () => ({ jobs, listRead: true, unknownStatuses: 1 }),
-    remove: async (id) => { tabsClosed.push(id); },
-  } };
+  globalThis.chrome = {
+    tabs: {
+      create: async (options) => {
+        tabsOpened.push(options);
+        return syncTab;
+      },
+      get: async () => (redirected ? { ...syncTab, url: "https://secure.indeed.com/auth" } : syncTab),
+      sendMessage: async () => ({ jobs, listRead: true, unknownStatuses: 1 }),
+      remove: async (id) => {
+        tabsClosed.push(id);
+      },
+    },
+  };
   const regularTab = { id: 4, windowId: 2, url: "https://www.indeed.com/jobs?q=developer" };
   assert.deepEqual(await fetchBoardRows(regularTab, "Indeed"), { jobs, skipped: 1 });
   assert.deepEqual(tabsOpened, [{ active: false, windowId: 2, url: syncTab.url }]);
   assert.deepEqual(tabsClosed, [12]);
-  assert.deepEqual(await fetchBoardRows({ id: 5, url: "https://myjobs.indeed.com/archived" }, "Indeed"), { jobs, skipped: 1 });
+  assert.deepEqual(await fetchBoardRows({ id: 5, url: "https://myjobs.indeed.com/archived" }, "Indeed"), {
+    jobs,
+    skipped: 1,
+  });
   assert.equal(tabsOpened.length, 1);
   redirected = true;
   await assert.rejects(fetchBoardRows(regularTab, "Indeed"), /Sign in to Indeed/);
@@ -84,9 +107,20 @@ test("Indeed sync opens My Jobs in the background and cleans up its temporary ta
 test("LinkedIn captures external clicks, merges Applied and keeps manual changes", () => {
   const data = emptyData();
   const job = { id: "123", ...names };
-  assert.equal(sync(data, "LinkedIn", {
-    ...names, jobUrl: "https://www.linkedin.com/jobs/search/?currentJobId=123", clickedApply: true, appliedAt: day,
-  }, "capture").created, 1);
+  assert.equal(
+    sync(
+      data,
+      "LinkedIn",
+      {
+        ...names,
+        jobUrl: "https://www.linkedin.com/jobs/search/?currentJobId=123",
+        clickedApply: true,
+        appliedAt: day,
+      },
+      "capture",
+    ).created,
+    1,
+  );
   assert.equal(data.applications[0].status, "CLICKED_APPLY");
   assert.equal(sync(data, "LinkedIn", { stage: "applied", jobs: [job] }).updated, 1);
   assert.equal(data.applications.length, 1);
@@ -103,9 +137,16 @@ test("LinkedIn repairs imported dates from an Applied row and preserves them on 
   const job = { id: "321", ...names };
   sync(data, "LinkedIn", { stage: "applied", jobs: [job] });
   assert.equal(data.applications[0].appliedAtUnknown, true);
-  sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: "2026-11-16T12:00:00Z", appliedAtApproximate: true }] });
+  sync(data, "LinkedIn", {
+    stage: "applied",
+    jobs: [{ ...job, appliedAt: "2026-11-16T12:00:00Z", appliedAtApproximate: true }],
+  });
   assert.equal(data.applications[0].appliedAtApproximate, true);
-  assert.equal(sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: after, appliedAtApproximate: true }] }).unchanged, 1);
+  assert.equal(
+    sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: after, appliedAtApproximate: true }] })
+      .unchanged,
+    1,
+  );
   sync(data, "LinkedIn", { stage: "applied", jobs: [{ ...job, appliedAt: day }] });
   assert.equal(data.applications[0].appliedAt, day);
   assert.equal(data.applications[0].appliedAtUnknown, false);
@@ -114,12 +155,30 @@ test("LinkedIn repairs imported dates from an Applied row and preserves them on 
 
 test("sync keeps published employment and salary fields without inventing hidden Kalibrr salaries", () => {
   const data = emptyData();
-  sync(data, "Indeed", { jobs: [{ ...names, jobKey: "1234567890abcdef", status: "APPLIED", importMissing: true,
-    employmentType: "Full-time, Contract", salary: "From Rp. 3.200.000 a month" }] });
+  sync(data, "Indeed", {
+    jobs: [
+      {
+        ...names,
+        jobKey: "1234567890abcdef",
+        status: "APPLIED",
+        importMissing: true,
+        employmentType: "Full-time, Contract",
+        salary: "From Rp. 3.200.000 a month",
+      },
+    ],
+  });
   assert.equal(data.applications[0].employmentType, "Full-time, Contract");
   assert.match(data.applications[0].salary, /3\.200\.000/);
-  const job = { id: "321", ...names, companyCode: "example", slug: "developer", appliedAt: day,
-    tenure: "Full time", baseSalary: 5000000, salaryCurrency: "IDR" };
+  const job = {
+    id: "321",
+    ...names,
+    companyCode: "example",
+    slug: "developer",
+    appliedAt: day,
+    tenure: "Full time",
+    baseSalary: 5000000,
+    salaryCurrency: "IDR",
+  };
   sync(data, "Kalibrr", { jobs: [job] });
   assert.equal(data.applications[1].employmentType, "Full time");
   assert.equal(data.applications[1].salary, "");
@@ -131,8 +190,14 @@ test("JobStreet capture merges with an applied-jobs timeline", () => {
   const data = emptyData();
   const appliedAt = { dateTimeUtc: day };
   const snapshot = {
-    applicationRequestId: "SEEK-1", isExternal: false, isActive: false, appliedAt,
-    events: [{ status: "Applied", timestamp: appliedAt }, { status: "NotSuitable", timestamp: { dateTimeUtc: after } }],
+    applicationRequestId: "SEEK-1",
+    isExternal: false,
+    isActive: false,
+    appliedAt,
+    events: [
+      { status: "Applied", timestamp: appliedAt },
+      { status: "NotSuitable", timestamp: { dateTimeUtc: after } },
+    ],
     job: { id: "123", title: names.jobTitle, advertiser: { name: names.companyName } },
   };
   sync(data, "JobStreet", { ...names, jobUrl: "https://id.jobstreet.com/job/123", appliedAt: day }, "capture");
@@ -149,7 +214,8 @@ test("JobStreet sync fills missing details from matching postings and keeps unav
   const { enrichJobStreetRows } = await import("../src/job-boards/jobstreet-posting.mjs");
   const data = emptyData();
   const rows = ["123", "456", "789"].map((id) => ({
-    isExternal: false, appliedAt: { dateTimeUtc: day },
+    isExternal: false,
+    appliedAt: { dateTimeUtc: day },
     job: { id, title: names.jobTitle, advertiser: { name: names.companyName } },
   }));
   sync(data, "JobStreet", { jobs: rows });
@@ -164,8 +230,11 @@ test("JobStreet sync fills missing details from matching postings and keeps unav
   const fetchPosting = async (url) => {
     const id = new URL(url).pathname.split("/").at(-1);
     requested.push(id);
-    return new Response('<script>window.SEEK_REDUX_DATA = ' +
-      JSON.stringify({ jobdetails: { result: { job: pages[id] } } }) + ';</script>');
+    return new Response(
+      "<script>window.SEEK_REDUX_DATA = " +
+        JSON.stringify({ jobdetails: { result: { job: pages[id] } } }) +
+        ";</script>",
+    );
   };
 
   const jobs = await enrichJobStreetRows(rows, data.applications, fetchPosting);
@@ -173,9 +242,14 @@ test("JobStreet sync fills missing details from matching postings and keeps unav
   assert.deepEqual(requested, ["123", "456"]);
   assert.equal(data.applications[0].location, "Jakarta Raya");
   assert.equal(data.applications[2].location, "Manual location");
-  assert.deepEqual(data.applications.map(({ employmentType, salary }) => [employmentType, salary]), [
-    ["Kontrak/Temporer", ""], ["Full time", "Rp 5.500.000 per month"], ["Manual", "Manual salary"],
-  ]);
+  assert.deepEqual(
+    data.applications.map(({ employmentType, salary }) => [employmentType, salary]),
+    [
+      ["Kontrak/Temporer", ""],
+      ["Full time", "Rp 5.500.000 per month"],
+      ["Manual", "Manual salary"],
+    ],
+  );
   assert.equal(sync(data, "JobStreet", { jobs }).unchanged, 3);
   assert.ok(data.applications.every(({ history }) => history.length === 1));
 });
@@ -184,10 +258,18 @@ test("Glints imports a platform application and retains newer progress", () => {
   const data = emptyData();
   const posting = "30c71169-4dc1-4ce4-b526-15d05c6349d1";
   const job = {
-    id: "61d8606e-336e-44b5-9061-8d5df3f0cc1b", createdAt: day, status: "IN_REVIEW",
+    id: "61d8606e-336e-44b5-9061-8d5df3f0cc1b",
+    createdAt: day,
+    status: "IN_REVIEW",
     JobId: posting,
-    job: { id: posting, title: names.jobTitle, company: { name: names.companyName }, Company: { name: names.companyName },
-      location: { level: 2, name: "Jakarta Raya" }, country: { name: "Indonesia" } },
+    job: {
+      id: posting,
+      title: names.jobTitle,
+      company: { name: names.companyName },
+      Company: { name: names.companyName },
+      location: { level: 2, name: "Jakarta Raya" },
+      country: { name: "Indonesia" },
+    },
   };
   const make = (row) => ({ list: [row], details: [], companies: [] });
   assert.equal(sync(data, "Glints", make(job)).created, 1);
@@ -204,7 +286,9 @@ test("Glints imports a platform application and retains newer progress", () => {
   const jobLocation = {
     id: withoutLocation.job.id,
     location: {
-      id: "c47e5115-7816-44a3-aeeb-05f2dedcc412", level: 4, name: "District",
+      id: "c47e5115-7816-44a3-aeeb-05f2dedcc412",
+      level: 4,
+      name: "District",
       parents: [
         { id: "9b94b6a4-a5f8-431a-ae49-55bd5589bc2f", level: 3, name: "City" },
         { id: "d9144d5b-0aa0-4da4-9024-44b7fc9df0e5", level: 2, name: "Province" },
@@ -217,21 +301,37 @@ test("Glints imports a platform application and retains newer progress", () => {
 
 test("Glints keeps company location separate from the job location", () => {
   const payload = aggregateGlintsPayloads({
-    list: [{
-      id: "61d8606e-336e-44b5-9061-8d5df3f0cc1b", createdAt: day, status: "IN_REVIEW",
-      links: { job: {
-        id: "30c71169-4dc1-4ce4-b526-15d05c6349d1", title: names.jobTitle,
-        CompanyId: "127a6222-8420-4ab2-bc12-62aad2978cda",
-        location: { level: 3, name: "Posting City" },
-      } },
-    }],
+    list: [
+      {
+        id: "61d8606e-336e-44b5-9061-8d5df3f0cc1b",
+        createdAt: day,
+        status: "IN_REVIEW",
+        links: {
+          job: {
+            id: "30c71169-4dc1-4ce4-b526-15d05c6349d1",
+            title: names.jobTitle,
+            CompanyId: "127a6222-8420-4ab2-bc12-62aad2978cda",
+            location: { level: 3, name: "Posting City" },
+          },
+        },
+      },
+    ],
     details: [],
-    companies: [{ data: [{
-      id: "127a6222-8420-4ab2-bc12-62aad2978cda", name: names.companyName,
-      hierarchicalLocation: { level: 4, defaultName: "Office District", parents: [
-        { level: 3, defaultName: "Office City" },
-      ] },
-    }] }],
+    companies: [
+      {
+        data: [
+          {
+            id: "127a6222-8420-4ab2-bc12-62aad2978cda",
+            name: names.companyName,
+            hierarchicalLocation: {
+              level: 4,
+              defaultName: "Office District",
+              parents: [{ level: 3, defaultName: "Office City" }],
+            },
+          },
+        ],
+      },
+    ],
   });
   assert.equal(payload.candidates.length, 1);
   assert.equal(payload.candidates[0].location, "Posting City");
@@ -303,7 +403,11 @@ test("Indeed imports verified rows and updates by key without duplicating altern
   assert.equal(sync(data, "Indeed", { jobs: [{ jobKey, status: "INTERVIEW" }] }).updated, 1);
   assert.equal(data.applications[0].status, "INTERVIEW");
   assert.equal(sync(data, "Indeed", { jobs: [{ jobKey, status: "APPLIED" }] }).unchanged, 1);
-  assert.equal(sync(data, "Indeed", { jobs: [{ jobKey, status: "APPLIED", explicitReset: true, confirmedAt: Date.parse(after) }] }).updated, 1);
+  assert.equal(
+    sync(data, "Indeed", { jobs: [{ jobKey, status: "APPLIED", explicitReset: true, confirmedAt: Date.parse(after) }] })
+      .updated,
+    1,
+  );
   assert.equal(data.applications[0].status, "APPLIED");
   assert.equal(sync(data, "Indeed", { jobs: [{ jobKey: "0123456789abcdef", status: "OFFER" }] }).skipped, 1);
   assert.equal(data.applications.length, 1);

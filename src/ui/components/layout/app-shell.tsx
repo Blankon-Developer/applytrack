@@ -16,10 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "@/ui/components/theme/theme-provider";
-import {
-  MobileSidebarDrawer,
-  Sidebar,
-} from "@/ui/components/layout/sidebar";
+import { MobileSidebarDrawer, Sidebar } from "@/ui/components/layout/sidebar";
 import { QuickSearchModal } from "@/ui/components/layout/quick-search";
 import { STATUS_LABEL, type ApplicationStatus } from "@/applications/status";
 import { cn, formatDate } from "@/ui/utils";
@@ -96,9 +93,7 @@ function RightRailBody({
     <div className="space-y-6">
       <div>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs font-semibold text-[#1C1C1C] dark:text-white">
-            Reminders
-          </h2>
+          <h2 className="text-xs font-semibold text-[#1C1C1C] dark:text-white">Reminders</h2>
           <Link
             href="/reminders"
             onClick={onNavigate}
@@ -140,9 +135,7 @@ function RightRailBody({
 
       <div>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs font-semibold text-[#1C1C1C] dark:text-white">
-            Recent Activities
-          </h2>
+          <h2 className="text-xs font-semibold text-[#1C1C1C] dark:text-white">Recent Activities</h2>
           <Link
             href="/applications"
             onClick={onNavigate}
@@ -164,16 +157,9 @@ function RightRailBody({
                   onClick={onNavigate}
                   className="flex items-start gap-2.5 rounded-xl p-2 transition hover:bg-slate-50 dark:hover:bg-white/5"
                 >
-                  <span
-                    className={cn(
-                      "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                      DOT_COLOR[a.status] ?? "bg-slate-400",
-                    )}
-                  />
+                  <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", DOT_COLOR[a.status] ?? "bg-slate-400")} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-[#1C1C1C] dark:text-zinc-100">
-                      {a.jobTitle}
-                    </p>
+                    <p className="truncate text-xs font-medium text-[#1C1C1C] dark:text-zinc-100">{a.jobTitle}</p>
                     <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
                       {STATUS_LABEL[a.status]} · {a.companyName}
                     </p>
@@ -188,13 +174,7 @@ function RightRailBody({
   );
 }
 
-export function AppShell({
-  children,
-  dataRevision,
-}: {
-  children: React.ReactNode;
-  dataRevision?: number;
-}) {
+export function AppShell({ children, dataRevision }: { children: React.ReactNode; dataRevision?: number }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
 
@@ -268,10 +248,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        pendingReminders={reminders.length}
-      />
+      <Sidebar collapsed={sidebarCollapsed} pendingReminders={reminders.length} />
 
       <MobileSidebarDrawer
         open={mobileMenuOpen}
@@ -301,10 +278,7 @@ export function AppShell({
               <PanelLeft className="h-4 w-4" />
             </button>
 
-            <nav
-              aria-label="Breadcrumb"
-              className="flex min-w-0 items-center gap-1.5 text-xs"
-            >
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs">
               <Link
                 href="/"
                 className="hidden text-slate-400 hover:text-slate-700 sm:inline dark:text-zinc-500 dark:hover:text-zinc-300"
@@ -312,15 +286,11 @@ export function AppShell({
                 ApplyTrack
               </Link>
               <ChevronRight className="hidden h-3.5 w-3.5 text-slate-300 sm:inline dark:text-zinc-600" />
-              <span className="truncate font-medium text-[#1C1C1C] dark:text-zinc-100">
-                {breadcrumb.label}
-              </span>
+              <span className="truncate font-medium text-[#1C1C1C] dark:text-zinc-100">{breadcrumb.label}</span>
               {breadcrumb.sub && (
                 <>
                   <ChevronRight className="h-3.5 w-3.5 text-slate-300 dark:text-zinc-600" />
-                  <span className="truncate text-slate-500 dark:text-zinc-400">
-                    {breadcrumb.sub}
-                  </span>
+                  <span className="truncate text-slate-500 dark:text-zinc-400">{breadcrumb.sub}</span>
                 </>
               )}
             </nav>
@@ -347,11 +317,7 @@ export function AppShell({
               aria-label="Toggle color theme"
               title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
+              {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </button>
 
             <button
@@ -382,10 +348,7 @@ export function AppShell({
               <PanelRight className="h-4 w-4" />
             </button>
 
-            <Link
-              href="/applications/new"
-              className="btn-primary !px-3 !py-1.5 !text-xs"
-            >
+            <Link href="/applications/new" className="btn-primary !px-3 !py-1.5 !text-xs">
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Add Application</span>
               <span className="sm:hidden">Add</span>
@@ -395,9 +358,7 @@ export function AppShell({
 
         <div className="flex min-w-0 flex-1">
           <main className="min-w-0 flex-1 overflow-x-hidden">
-            <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-              {children}
-            </div>
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</div>
           </main>
 
           {/* Desktop Adaptive Right Rail */}
@@ -417,10 +378,7 @@ export function AppShell({
           aria-modal="true"
           aria-label="Reminders and recent activity"
         >
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
-            onClick={() => setRightRailOpen(false)}
-          />
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-[1px]" onClick={() => setRightRailOpen(false)} />
           <aside className="relative z-10 h-full w-80 max-w-[85vw] overflow-y-auto border-l border-slate-200 bg-white px-4 py-5 shadow-xl dark:border-white/10 dark:bg-[#111216]">
             <div className="mb-4 flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
@@ -435,11 +393,7 @@ export function AppShell({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <RightRailBody
-              reminders={reminders}
-              activities={activities}
-              onNavigate={() => setRightRailOpen(false)}
-            />
+            <RightRailBody reminders={reminders} activities={activities} onNavigate={() => setRightRailOpen(false)} />
           </aside>
         </div>
       )}

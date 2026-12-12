@@ -46,7 +46,9 @@ function entry(label, detail, button, badge) {
     row.className = "clickable";
     row.tabIndex = 0;
     row.addEventListener("click", button);
-    row.addEventListener("keydown", (event) => { if (event.key === "Enter") button(); });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") button();
+    });
   }
   return row;
 }
@@ -86,18 +88,30 @@ async function render() {
   }
   const data = await request("read");
   const since = Number(localStorage.getItem(clearKey) ?? 0);
-  const recent = data.applications.filter((app) => Date.parse(app.updatedAt) > since)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5);
+  const recent = data.applications
+    .filter((app) => Date.parse(app.updatedAt) > since)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 5);
   if (platform) {
     const access = await chrome.permissions.contains({ origins: boards[platform] });
     $("autoCaptureToggle").checked = access && data.settings.autoCapture?.[platform] === true;
   }
   $("clearActivity").hidden = recent.length === 0;
-  for (const app of recent) list.append(entry(app.jobTitle + " · " + app.companyName,
-    app.platform + " · " + new Date(app.updatedAt).toLocaleString(),
-    () => void dashboard("dashboard.html#/applications/" + encodeURIComponent(app.id)),
-    app.status === "CLICKED_APPLY" ? "Clicked Apply" : app.source === "IMPORT" ? "Synced" :
-      app.source === "EXTENSION" ? "Captured" : "Updated"));
+  for (const app of recent)
+    list.append(
+      entry(
+        app.jobTitle + " · " + app.companyName,
+        app.platform + " · " + new Date(app.updatedAt).toLocaleString(),
+        () => void dashboard("dashboard.html#/applications/" + encodeURIComponent(app.id)),
+        app.status === "CLICKED_APPLY"
+          ? "Clicked Apply"
+          : app.source === "IMPORT"
+            ? "Synced"
+            : app.source === "EXTENSION"
+              ? "Captured"
+              : "Updated",
+      ),
+    );
   if (!recent.length) list.append(entry("No recent activity.", ""));
 }
 
@@ -142,7 +156,7 @@ bind("passwordForm", "submit", async (event) => {
 bind("autoCaptureToggle", "change", async (event) => {
   const enabled = event.target.checked;
   try {
-    if (enabled && !await chrome.permissions.request({ origins: boards[platform] })) {
+    if (enabled && !(await chrome.permissions.request({ origins: boards[platform] }))) {
       throw new Error("Site access was not granted.");
     }
     await request("register-boards");
@@ -156,7 +170,8 @@ bind("autoCaptureToggle", "change", async (event) => {
 bind("sync", "click", async () => {
   $("sync").disabled = true;
   try {
-    if (!await chrome.permissions.request({ origins: boards[platform] })) throw new Error("Site access was not granted.");
+    if (!(await chrome.permissions.request({ origins: boards[platform] })))
+      throw new Error("Site access was not granted.");
     status("Syncing " + platform + "…");
     const summary = await request("sync-board", { platform, tabId: tab.id, retryOnVisit: true });
     if (summary.pending) {
@@ -164,10 +179,19 @@ bind("sync", "click", async () => {
       return;
     }
     await render();
-    status(summary.created + " new · " + summary.updated + " updated · " + summary.unchanged +
-      " unchanged · " + summary.skipped + " skipped" +
-      (summary.conflicts.length ? " · " + summary.conflicts.length + " conflicts" : "") +
-      (summary.detailsUnavailable ? " · " + summary.detailsUnavailable + " without job details" : ""), "ok");
+    status(
+      summary.created +
+        " new · " +
+        summary.updated +
+        " updated · " +
+        summary.unchanged +
+        " unchanged · " +
+        summary.skipped +
+        " skipped" +
+        (summary.conflicts.length ? " · " + summary.conflicts.length + " conflicts" : "") +
+        (summary.detailsUnavailable ? " · " + summary.detailsUnavailable + " without job details" : ""),
+      "ok",
+    );
   } finally {
     $("sync").disabled = !unlocked || !platform;
   }
@@ -186,7 +210,8 @@ bind("clearActivity", "click", async () => {
   await render();
 });
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type === "vault-changed" && ["lock", "unlock"].includes(message.kind)) void render().catch((error) => status(error.message, "error"));
+  if (message?.type === "vault-changed" && ["lock", "unlock"].includes(message.kind))
+    void render().catch((error) => status(error.message, "error"));
 });
 theme();
 void render().catch((error) => status(error.message, "error"));

@@ -6,9 +6,7 @@ import type { Application } from "@/applications/types";
 import { EMPLOYMENT_TYPES, PLATFORMS, STATUS_LABEL } from "@/applications/status";
 import { useToast } from "@/ui/components/ui/toaster";
 
-type Props =
-  | { mode: "create"; application?: undefined }
-  | { mode: "edit"; application: Application };
+type Props = { mode: "create"; application?: undefined } | { mode: "edit"; application: Application };
 
 function toDateInput(d: Date | string | null | undefined) {
   const date = d ? (typeof d === "string" ? new Date(d) : d) : new Date();
@@ -21,33 +19,40 @@ export function ApplicationForm({ mode, application }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
-  const initialAppliedDate = application && "appliedAtUnknown" in application && application.appliedAtUnknown === true
-    ? "" : toDateInput(application?.appliedAt);
+  const initialAppliedDate =
+    application && "appliedAtUnknown" in application && application.appliedAtUnknown === true
+      ? ""
+      : toDateInput(application?.appliedAt);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
 
     const fd = new FormData(e.currentTarget);
-    const appliedDate = (fd.get("appliedAt") as string);
+    const appliedDate = fd.get("appliedAt") as string;
     const payload = {
-      jobTitle: (fd.get("jobTitle") as string),
-      companyName: (fd.get("companyName") as string),
-      platform: (fd.get("platform") as string),
-      location: (fd.get("location") as string),
-      jobUrl: (fd.get("jobUrl") as string),
-      employmentType: (fd.get("employmentType") as string),
-      salary: (fd.get("salary") as string),
+      jobTitle: fd.get("jobTitle") as string,
+      companyName: fd.get("companyName") as string,
+      platform: fd.get("platform") as string,
+      location: fd.get("location") as string,
+      jobUrl: fd.get("jobUrl") as string,
+      employmentType: fd.get("employmentType") as string,
+      salary: fd.get("salary") as string,
       appliedAt: mode === "edit" && appliedDate === initialAppliedDate ? undefined : appliedDate || undefined,
       status: (fd.get("status") || undefined) as ApplicationStatus | undefined,
-      notes: (fd.get("notes") as string),
+      notes: fd.get("notes") as string,
     };
 
     try {
       const result = await saveApplication(payload, application?.id);
       if (result.duplicate) {
         const existing = await getApplication(result.duplicate);
-        toast(existing ? `Duplicate: you already applied to this job (${existing.companyName}).` : "This job is already tracked.", "error");
+        toast(
+          existing
+            ? `Duplicate: you already applied to this job (${existing.companyName}).`
+            : "This job is already tracked.",
+          "error",
+        );
         return;
       }
       toast(mode === "create" ? "Application added" : "Application updated");
@@ -82,11 +87,7 @@ export function ApplicationForm({ mode, application }: Props) {
           />
         </Field>
         <Field label="Platform *">
-          <select
-            name="platform"
-            className="input"
-            defaultValue={application?.platform ?? "JobStreet"}
-          >
+          <select name="platform" className="input" defaultValue={application?.platform ?? "JobStreet"}>
             {PLATFORMS.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -95,19 +96,10 @@ export function ApplicationForm({ mode, application }: Props) {
           </select>
         </Field>
         <Field label="Location">
-          <input
-            name="location"
-            className="input"
-            defaultValue={application?.location ?? ""}
-            placeholder="Jakarta"
-          />
+          <input name="location" className="input" defaultValue={application?.location ?? ""} placeholder="Jakarta" />
         </Field>
         <Field label="Employment type">
-          <select
-            name="employmentType"
-            className="input"
-            defaultValue={application?.employmentType ?? ""}
-          >
+          <select name="employmentType" className="input" defaultValue={application?.employmentType ?? ""}>
             <option value="">—</option>
             {application?.employmentType && !EMPLOYMENT_TYPES.some((type) => type === application.employmentType) && (
               <option value={application.employmentType}>{application.employmentType}</option>
@@ -128,12 +120,7 @@ export function ApplicationForm({ mode, application }: Props) {
           />
         </Field>
         <Field label="Applied date">
-          <input
-            type="date"
-            name="appliedAt"
-            className="input"
-            defaultValue={initialAppliedDate}
-          />
+          <input type="date" name="appliedAt" className="input" defaultValue={initialAppliedDate} />
         </Field>
         <Field label="Status">
           <select
@@ -175,12 +162,7 @@ export function ApplicationForm({ mode, application }: Props) {
       </Field>
 
       <div className="flex justify-end gap-2 pt-2">
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => router.back()}
-          disabled={saving}
-        >
+        <button type="button" className="btn-secondary" onClick={() => router.back()} disabled={saving}>
           Cancel
         </button>
         <button type="submit" className="btn-primary" disabled={saving}>
@@ -191,15 +173,7 @@ export function ApplicationForm({ mode, application }: Props) {
   );
 }
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div>
       <label className="label">{label}</label>

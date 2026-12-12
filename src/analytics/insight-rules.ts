@@ -1,4 +1,9 @@
-import type { getApplicationsPerMonth, getConversionFunnel, getMetrics, getPlatformPerformance } from "@/analytics/metrics";
+import type {
+  getApplicationsPerMonth,
+  getConversionFunnel,
+  getMetrics,
+  getPlatformPerformance,
+} from "@/analytics/metrics";
 import { toPercent } from "@/ui/utils";
 
 export type InsightReport = {
@@ -32,16 +37,12 @@ export function buildRuleBasedInsights(s: Snapshot): InsightReport {
   // Rates vs. healthy benchmarks (rough industry ballparks)
   if (metrics.totalApplications > 0) {
     if (metrics.interviewRate < 0.1) {
-      insights.push(
-        `Interview rate is ${toPercent(metrics.interviewRate)} — below the ~10-20% typical range.`,
-      );
+      insights.push(`Interview rate is ${toPercent(metrics.interviewRate)} — below the ~10-20% typical range.`);
       recommendations.push(
         "Tailor your CV and cover letter to each job description; generic applications rarely pass screening.",
       );
     } else {
-      insights.push(
-        `Interview rate is ${toPercent(metrics.interviewRate)} — solid for an active search.`,
-      );
+      insights.push(`Interview rate is ${toPercent(metrics.interviewRate)} — solid for an active search.`);
     }
     if (metrics.offerRate > 0) {
       insights.push(`Offer rate is ${toPercent(metrics.offerRate)} across ${metrics.totalApplications} applications.`);
@@ -50,18 +51,14 @@ export function buildRuleBasedInsights(s: Snapshot): InsightReport {
 
   // Best platform
   if (platforms.length > 1) {
-    const best = [...platforms].sort(
-      (a, b) => b.interviewRate - a.interviewRate || b.applications - a.applications,
-    )[0];
+    const best = [...platforms].sort((a, b) => b.interviewRate - a.interviewRate || b.applications - a.applications)[0];
     if (best.interviewRate > 0) {
       insights.push(
         `${best.platform} converts best: ${toPercent(best.interviewRate)} interview rate over ${best.applications} applications.`,
       );
       recommendations.push(`Prioritize ${best.platform} for future applications.`);
     }
-    const worst = platforms.filter((p) => p.applications >= 3).sort(
-      (a, b) => a.interviewRate - b.interviewRate,
-    )[0];
+    const worst = platforms.filter((p) => p.applications >= 3).sort((a, b) => a.interviewRate - b.interviewRate)[0];
     if (worst && worst.platform !== best.platform && worst.interviewRate < best.interviewRate) {
       recommendations.push(
         `Reduce time on ${worst.platform} (${toPercent(worst.interviewRate)} interview rate) until your CV is optimized for it.`,
@@ -76,9 +73,7 @@ export function buildRuleBasedInsights(s: Snapshot): InsightReport {
     if (prev.count >= 3) {
       const drop = prev.count ? 1 - cur.count / prev.count : 0;
       if (drop >= 0.6) {
-        insights.push(
-          `Biggest drop-off: ${prev.label} → ${cur.label} (${toPercent(drop)} of applications stop here).`,
-        );
+        insights.push(`Biggest drop-off: ${prev.label} → ${cur.label} (${toPercent(drop)} of applications stop here).`);
         recommendations.push(
           cur.stage === "HR_SCREENING"
             ? "Improve your resume keywords so it passes recruiter/ATS screening."

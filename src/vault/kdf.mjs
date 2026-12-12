@@ -10,10 +10,15 @@ const MAX_MEMORY = 262144;
 const MAX_PASSES = 10;
 
 export function checkKdf(params) {
-  const valid = params?.name === "argon2id"
-    && params.p === 1
-    && Number.isInteger(params.m) && params.m >= MIN_MEMORY && params.m <= MAX_MEMORY
-    && Number.isInteger(params.t) && params.t >= 1 && params.t <= MAX_PASSES;
+  const valid =
+    params?.name === "argon2id" &&
+    params.p === 1 &&
+    Number.isInteger(params.m) &&
+    params.m >= MIN_MEMORY &&
+    params.m <= MAX_MEMORY &&
+    Number.isInteger(params.t) &&
+    params.t >= 1 &&
+    params.t <= MAX_PASSES;
   if (!valid) throw new Error("Invalid encrypted data.");
   return params;
 }

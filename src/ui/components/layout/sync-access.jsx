@@ -13,10 +13,13 @@ export function SyncAccess() {
           <div>
             <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Browser-first sync with ApplyTrack</h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
-              Sign in to a supported job board, then open the extension popup and click <strong>Sync</strong>.
-              Your applications are stored in this Chrome profile.
+              Sign in to a supported job board, then open the extension popup and click <strong>Sync</strong>. Your
+              applications are stored in this Chrome profile.
             </p>
-            <Link className="mt-3 inline-block text-xs font-semibold text-indigo-700 underline dark:text-indigo-300" href="/settings">
+            <Link
+              className="mt-3 inline-block text-xs font-semibold text-indigo-700 underline dark:text-indigo-300"
+              href="/settings"
+            >
               Manage job boards and backups
             </Link>
           </div>

@@ -1,11 +1,14 @@
 import { postingId } from "./platforms.mjs";
 
-const clean = (value, max = 100) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
+const clean = (value, max = 100) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
 export function jobStreetSalaryLabel(value) {
   const label = clean(value);
-  return /^(?:gaji (?:tidak ditampilkan|dirahasiakan)|salary (?:not (?:shown|disclosed|specified)|undisclosed))[.!]?$/i.test(label)
-    ? "" : label;
+  return /^(?:gaji (?:tidak ditampilkan|dirahasiakan)|salary (?:not (?:shown|disclosed|specified)|undisclosed))[.!]?$/i.test(
+    label,
+  )
+    ? ""
+    : label;
 }
 
 export function readJobStreetPostingDetails(html, expectedId) {
@@ -15,7 +18,9 @@ export function readJobStreetPostingDetails(html, expectedId) {
     const job = JSON.parse(state[1])?.jobdetails?.result?.job;
     if (String(job?.id) !== expectedId) return {};
     return {
-      employmentType: clean(job.workTypes?.label), salary: jobStreetSalaryLabel(job.salary?.label), location: clean(job.location?.label, 200),
+      employmentType: clean(job.workTypes?.label),
+      salary: jobStreetSalaryLabel(job.salary?.label),
+      location: clean(job.location?.label, 200),
     };
   } catch {
     return {};
@@ -33,8 +38,11 @@ export async function loadJobStreetPostingDetails(id, fetchPosting = fetch, sign
 }
 
 export async function enrichJobStreetRows(jobs, applications, fetchPosting = fetch) {
-  const existing = new Map(applications.filter(({ platform }) => platform === "JobStreet")
-    .map((application) => [postingId("JobStreet", application.jobUrl), application]));
+  const existing = new Map(
+    applications
+      .filter(({ platform }) => platform === "JobStreet")
+      .map((application) => [postingId("JobStreet", application.jobUrl), application]),
+  );
   const pending = new Set();
   for (const row of jobs) {
     const job = row?.job;
@@ -49,13 +57,15 @@ export async function enrichJobStreetRows(jobs, applications, fetchPosting = fet
   const details = new Map();
   const queue = pending.values();
   const signal = AbortSignal.timeout(12_000);
-  await Promise.all(Array.from({ length: Math.min(pending.size, 4) }, async () => {
-    for (const id of queue) {
-      if (signal.aborted) return;
-      const fields = await loadJobStreetPostingDetails(id, fetchPosting, signal);
-      if (fields.employmentType || fields.salary || fields.location) details.set(id, fields);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: Math.min(pending.size, 4) }, async () => {
+      for (const id of queue) {
+        if (signal.aborted) return;
+        const fields = await loadJobStreetPostingDetails(id, fetchPosting, signal);
+        if (fields.employmentType || fields.salary || fields.location) details.set(id, fields);
+      }
+    }),
+  );
 
   return jobs.map((row) => {
     const job = row?.job;
@@ -65,7 +75,8 @@ export async function enrichJobStreetRows(jobs, applications, fetchPosting = fet
       ...row,
       job: {
         ...job,
-        workTypes: clean(job.workTypes?.label) || !fields.employmentType ? job.workTypes : { label: fields.employmentType },
+        workTypes:
+          clean(job.workTypes?.label) || !fields.employmentType ? job.workTypes : { label: fields.employmentType },
         salary: jobStreetSalaryLabel(job.salary?.label) || !fields.salary ? job.salary : { label: fields.salary },
         location: clean(job.location?.label, 200) || !fields.location ? job.location : { label: fields.location },
       },

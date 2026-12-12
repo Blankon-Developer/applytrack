@@ -4,13 +4,7 @@ import { useState } from "react";
 import { STATUS_LABEL, type ApplicationStatus } from "@/applications/status";
 import { useToast } from "@/ui/components/ui/toaster";
 
-export function StatusChanger({
-  applicationId,
-  current,
-}: {
-  applicationId: string;
-  current: ApplicationStatus;
-}) {
+export function StatusChanger({ applicationId, current }: { applicationId: string; current: ApplicationStatus }) {
   const router = useRouter();
   const { toast } = useToast();
   const [pending, setPending] = useState(false);
@@ -43,9 +37,7 @@ export function StatusChanger({
           </option>
         ))}
       </select>
-      {pending && (
-        <span className="text-xs text-slate-400 dark:text-zinc-500">Updating…</span>
-      )}
+      {pending && <span className="text-xs text-slate-400 dark:text-zinc-500">Updating…</span>}
     </div>
   );
 }

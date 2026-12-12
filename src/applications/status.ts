@@ -27,11 +27,7 @@ export const STATUS_PIPELINE: ApplicationStatus[] = [
   "ACCEPTED",
 ];
 
-const TERMINAL_STATUSES: ApplicationStatus[] = [
-  "ACCEPTED",
-  "REJECTED",
-  "WITHDRAWN",
-];
+const TERMINAL_STATUSES: ApplicationStatus[] = ["ACCEPTED", "REJECTED", "WITHDRAWN"];
 
 export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   SAVED: "Saved",
@@ -50,14 +46,11 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
 
 /** Tailwind classes for status badges (Light & Dark). */
 export const STATUS_STYLE: Record<ApplicationStatus, string> = {
-  SAVED:
-    "bg-amber-50 text-amber-700 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
+  SAVED: "bg-amber-50 text-amber-700 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
   CLICKED_APPLY:
     "bg-amber-50 text-amber-700 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
-  APPLIED:
-    "bg-slate-100 text-slate-700 ring-slate-200/80 dark:bg-zinc-500/15 dark:text-zinc-300 dark:ring-zinc-500/30",
-  HR_SCREENING:
-    "bg-sky-50 text-sky-700 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
+  APPLIED: "bg-slate-100 text-slate-700 ring-slate-200/80 dark:bg-zinc-500/15 dark:text-zinc-300 dark:ring-zinc-500/30",
+  HR_SCREENING: "bg-sky-50 text-sky-700 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
   INTERVIEW:
     "bg-indigo-50 text-indigo-700 ring-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30",
   TECHNICAL_TEST:
@@ -68,8 +61,7 @@ export const STATUS_STYLE: Record<ApplicationStatus, string> = {
     "bg-emerald-50 text-emerald-700 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
   ACCEPTED:
     "bg-green-50 text-green-700 ring-green-200/80 dark:bg-green-500/15 dark:text-green-300 dark:ring-green-500/30",
-  REJECTED:
-    "bg-rose-50 text-rose-700 ring-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30",
+  REJECTED: "bg-rose-50 text-rose-700 ring-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30",
   WITHDRAWN:
     "bg-amber-50 text-amber-700 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
   NO_INFO: "bg-zinc-100 text-zinc-700 ring-zinc-200 dark:bg-zinc-700/50 dark:text-zinc-200 dark:ring-zinc-600",
@@ -113,22 +105,9 @@ export function statusChartColor(status: string, index = 0): string {
   return mapped ?? CHART_PALETTE[index % CHART_PALETTE.length];
 }
 
-export const PLATFORMS = [
-  "JobStreet",
-  "Glints",
-  "LinkedIn",
-  "Kalibrr",
-  "Indeed",
-  "Others",
-] as const;
+export const PLATFORMS = ["JobStreet", "Glints", "LinkedIn", "Kalibrr", "Indeed", "Others"] as const;
 
-export const EMPLOYMENT_TYPES = [
-  "Full-time",
-  "Part-time",
-  "Contract",
-  "Internship",
-  "Freelance",
-] as const;
+export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Freelance"] as const;
 
 /** Statuses considered "reached interview stage or beyond". */
 export const INTERVIEW_STAGE_STATUSES: ApplicationStatus[] = [

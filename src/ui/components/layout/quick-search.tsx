@@ -37,13 +37,7 @@ const SHORTCUTS = [
   { label: "Add new application", href: "/applications/new", icon: Plus },
 ];
 
-export function QuickSearchModal({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function QuickSearchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -96,9 +90,7 @@ export function QuickSearchModal({
   };
 
   const filteredShortcuts = query.trim()
-    ? SHORTCUTS.filter((s) =>
-        s.label.toLowerCase().includes(query.trim().toLowerCase()),
-      )
+    ? SHORTCUTS.filter((s) => s.label.toLowerCase().includes(query.trim().toLowerCase()))
     : SHORTCUTS;
 
   return (
@@ -145,9 +137,7 @@ export function QuickSearchModal({
                 {loading ? "Searching…" : `Applications (${results.length})`}
               </p>
               {!loading && results.length === 0 ? (
-                <p className="px-2.5 py-3 text-xs text-slate-500 dark:text-zinc-400">
-                  No matching applications found.
-                </p>
+                <p className="px-2.5 py-3 text-xs text-slate-500 dark:text-zinc-400">No matching applications found.</p>
               ) : (
                 <div className="space-y-0.5">
                   {results.map((app) => (
@@ -158,9 +148,7 @@ export function QuickSearchModal({
                       className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-white/5"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[#1C1C1C] dark:text-zinc-100">
-                          {app.jobTitle}
-                        </p>
+                        <p className="truncate text-sm font-medium text-[#1C1C1C] dark:text-zinc-100">{app.jobTitle}</p>
                         <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
                           {app.companyName} · {app.platform}
                         </p>
@@ -211,9 +199,7 @@ export function QuickSearchModal({
                   )}
                   Switch to {theme === "dark" ? "Light" : "Dark"} mode
                 </span>
-                <span className="text-[11px] text-slate-400 dark:text-zinc-500">
-                  Theme
-                </span>
+                <span className="text-[11px] text-slate-400 dark:text-zinc-500">Theme</span>
               </button>
             </div>
           </div>

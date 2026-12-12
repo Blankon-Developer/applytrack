@@ -6,8 +6,12 @@ globalThis.applyTrackIndeedSnapshot = function indeedApplicationSnapshot() {
     if (!initialData) continue;
     try {
       const job = JSON.parse(initialData).jobInfo;
-      if (!/^[0-9a-f]{16}$/i.test(job?.jk ?? "") ||
-        typeof job.jobTitle !== "string" || typeof job.jobCompany !== "string") continue;
+      if (
+        !/^[0-9a-f]{16}$/i.test(job?.jk ?? "") ||
+        typeof job.jobTitle !== "string" ||
+        typeof job.jobCompany !== "string"
+      )
+        continue;
       const jobTitle = job.jobTitle.trim().slice(0, 200);
       const companyName = job.jobCompany.trim().slice(0, 200);
       if (!jobTitle || !companyName) continue;

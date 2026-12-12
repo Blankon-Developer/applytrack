@@ -36,10 +36,7 @@ export function ActivityHeatmap({ data }: { data: DailyActivityPoint[] }) {
   const firstDay = new Date(y0, (m0 || 1) - 1, d0 || 1).getDay();
 
   type Cell = DailyActivityPoint | null;
-  const cells: Cell[] = [
-    ...Array.from({ length: firstDay }, () => null),
-    ...data,
-  ];
+  const cells: Cell[] = [...Array.from({ length: firstDay }, () => null), ...data];
   while (cells.length % 7 !== 0) {
     cells.push(null);
   }
@@ -71,14 +68,9 @@ export function ActivityHeatmap({ data }: { data: DailyActivityPoint[] }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
         <span>
-          <strong className="font-semibold text-[#1C1C1C] dark:text-white">
-            {totalInPeriod}
-          </strong>{" "}
-          applications across{" "}
-          <strong className="font-semibold text-[#1C1C1C] dark:text-white">
-            {activeDays}
-          </strong>{" "}
-          active days in the last 24 weeks
+          <strong className="font-semibold text-[#1C1C1C] dark:text-white">{totalInPeriod}</strong> applications across{" "}
+          <strong className="font-semibold text-[#1C1C1C] dark:text-white">{activeDays}</strong> active days in the last
+          24 weeks
         </span>
         <div className="flex items-center gap-1.5 text-[11px]">
           <span>Less</span>
@@ -96,10 +88,7 @@ export function ActivityHeatmap({ data }: { data: DailyActivityPoint[] }) {
           {/* Month headers */}
           <div className="mb-1.5 flex gap-1.5 pl-7">
             {weeks.map((_, idx) => (
-              <div
-                key={idx}
-                className="w-3.5 shrink-0 text-[10px] font-medium text-slate-400 dark:text-zinc-500"
-              >
+              <div key={idx} className="w-3.5 shrink-0 text-[10px] font-medium text-slate-400 dark:text-zinc-500">
                 {monthLabels[idx]}
               </div>
             ))}

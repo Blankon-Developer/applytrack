@@ -11,10 +11,7 @@ export default async function RemindersPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader
-        title="Reminders"
-        description="Follow-up prompts for applications that have gone quiet."
-      />
+      <PageHeader title="Reminders" description="Follow-up prompts for applications that have gone quiet." />
       <ReminderList reminders={reminders} />
 
       <div className="mt-6">

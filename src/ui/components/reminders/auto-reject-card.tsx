@@ -72,23 +72,29 @@ export function AutoRejectCard() {
   return (
     <div className="card space-y-4 p-5 sm:p-6">
       <div>
-        <h2 className="text-base font-semibold text-slate-900 dark:text-white">Automatic status for quiet applications</h2>
+        <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+          Automatic status for quiet applications
+        </h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-          Set a status for applications that have had no updates for the number of days below.
-          The rule applies to applications from Applied through User Interview.
-          It runs when Reminders opens or Glints syncs. Each change is recorded in the application history.
+          Set a status for applications that have had no updates for the number of days below. The rule applies to
+          applications from Applied through User Interview. It runs when Reminders opens or Glints syncs. Each change is
+          recorded in the application history.
         </p>
       </div>
       <p className="text-xs text-slate-500 dark:text-zinc-400">
-        {loadError ? "Could not load the saved rule. Refresh this page to try again."
-          : !rule ? "Loading rule..."
-          : rule.autoRejectDays
-            ? `Current rule: ${STATUS_LABEL[rule.target]} after ${rule.autoRejectDays} days without a change.`
-            : "Rule off. Enter a number of days to enable it."}
+        {loadError
+          ? "Could not load the saved rule. Refresh this page to try again."
+          : !rule
+            ? "Loading rule..."
+            : rule.autoRejectDays
+              ? `Current rule: ${STATUS_LABEL[rule.target]} after ${rule.autoRejectDays} days without a change.`
+              : "Rule off. Enter a number of days to enable it."}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-40">
-          <label className="label" htmlFor="autoRejectDays">Days without change</label>
+          <label className="label" htmlFor="autoRejectDays">
+            Days without change
+          </label>
           <input
             id="autoRejectDays"
             type="number"
@@ -103,7 +109,9 @@ export function AutoRejectCard() {
           />
         </div>
         <div className="w-40">
-          <label className="label" htmlFor="autoStatusTarget">Change status to</label>
+          <label className="label" htmlFor="autoStatusTarget">
+            Change status to
+          </label>
           <select
             id="autoStatusTarget"
             className="input"
@@ -112,7 +120,9 @@ export function AutoRejectCard() {
             disabled={!rule || busy !== null}
           >
             {AUTO_STATUS_TARGETS.map((status) => (
-              <option key={status} value={status}>{STATUS_LABEL[status]}</option>
+              <option key={status} value={status}>
+                {STATUS_LABEL[status]}
+              </option>
             ))}
           </select>
         </div>
@@ -130,8 +140,14 @@ export function AutoRejectCard() {
           </button>
         </div>
       </div>
-      {changed && <p className="text-xs text-slate-500 dark:text-zinc-400">Save your changes before applying the rule.</p>}
-      {lastApply && <p className="text-xs text-slate-500 dark:text-zinc-400" role="status">{lastApply}</p>}
+      {changed && (
+        <p className="text-xs text-slate-500 dark:text-zinc-400">Save your changes before applying the rule.</p>
+      )}
+      {lastApply && (
+        <p className="text-xs text-slate-500 dark:text-zinc-400" role="status">
+          {lastApply}
+        </p>
+      )}
     </div>
   );
 }

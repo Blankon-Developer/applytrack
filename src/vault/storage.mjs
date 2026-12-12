@@ -1,22 +1,23 @@
 let database;
 
 function connect() {
-  if (!database) database = new Promise((resolve, reject) => {
-    const request = indexedDB.open("applytrack-local", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("vault");
-    request.onsuccess = () => {
-      const connection = request.result;
-      connection.onversionchange = () => {
-        connection.close();
-        database = undefined;
+  if (!database)
+    database = new Promise((resolve, reject) => {
+      const request = indexedDB.open("applytrack-local", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("vault");
+      request.onsuccess = () => {
+        const connection = request.result;
+        connection.onversionchange = () => {
+          connection.close();
+          database = undefined;
+        };
+        resolve(connection);
       };
-      resolve(connection);
-    };
-    request.onerror = () => reject(request.error);
-  }).catch((error) => {
-    database = undefined;
-    throw error;
-  });
+      request.onerror = () => reject(request.error);
+    }).catch((error) => {
+      database = undefined;
+      throw error;
+    });
   return database;
 }
 

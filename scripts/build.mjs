@@ -32,9 +32,17 @@ try {
     copy("vault"),
     copy("applications/model.mjs"),
     copy("reminders"),
-    ...["board-readers.mjs", "capture.mjs", "indeed-posting.mjs", "jobstreet-posting.mjs", "platforms.mjs", "readers.mjs"]
-      .map((name) => copy("job-boards/" + name)),
-    ...["dashboard.html", "popup.html", "capture-panel.html", "vault.html", "style.css"].map((name) => copy("ui/" + name, name)),
+    ...[
+      "board-readers.mjs",
+      "capture.mjs",
+      "indeed-posting.mjs",
+      "jobstreet-posting.mjs",
+      "platforms.mjs",
+      "readers.mjs",
+    ].map((name) => copy("job-boards/" + name)),
+    ...["dashboard.html", "popup.html", "capture-panel.html", "vault.html", "style.css"].map((name) =>
+      copy("ui/" + name, name),
+    ),
     copy("ui/interface.mjs"),
     ...["inter-latin.woff2", "inter-OFL.txt"].map((name) => copy("assets/" + name, "ui/" + name)),
   ]);
@@ -55,7 +63,11 @@ try {
     }),
     build({
       ...bundleOptions,
-      entryPoints: { dashboard: "src/ui/dashboard.jsx", popup: "src/ui/popup.mjs", "capture-panel": "src/ui/capture-panel.mjs" },
+      entryPoints: {
+        dashboard: "src/ui/dashboard.jsx",
+        popup: "src/ui/popup.mjs",
+        "capture-panel": "src/ui/capture-panel.mjs",
+      },
       outdir: join(staging, "ui"),
       splitting: true,
       chunkNames: "chunks/[name]-[hash]",
@@ -84,18 +96,22 @@ try {
   });
 
   const stylesheet = join(source, "ui", "dashboard.css");
-  const styles = await postcss([tailwind({ base: root, optimize: true })])
-    .process(await readFile(stylesheet, "utf8"), { from: stylesheet });
-  const font = '@font-face{font-family:Inter;src:url("./inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}:root{--font-inter:Inter}';
-  await writeFile(join(staging, "ui", "dashboard.css"),
-    font + "\n" + styles.css + "\nbody{font-family:var(--font-sans);font-size:inherit}\n");
+  const styles = await postcss([tailwind({ base: root, optimize: true })]).process(await readFile(stylesheet, "utf8"), {
+    from: stylesheet,
+  });
+  const font =
+    '@font-face{font-family:Inter;src:url("./inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}:root{--font-inter:Inter}';
+  await writeFile(
+    join(staging, "ui", "dashboard.css"),
+    font + "\n" + styles.css + "\nbody{font-family:var(--font-sans);font-size:inherit}\n",
+  );
 
   const previous = await lstat(output).catch((error) => {
     if (error.code !== "ENOENT") throw error;
     return null;
   });
   if (previous) {
-    if (!previous.isDirectory() || previous.isSymbolicLink() || await realpath(output) !== output) {
+    if (!previous.isDirectory() || previous.isSymbolicLink() || (await realpath(output)) !== output) {
       throw new Error("Build output must be a directory inside the project.");
     }
     if (!(await readdir(output)).includes("manifest.json")) {

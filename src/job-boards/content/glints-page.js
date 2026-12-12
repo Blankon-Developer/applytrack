@@ -13,7 +13,9 @@
     try {
       const url = new URL(raw, location.href);
       if (url.origin !== location.origin) return;
-      return url.pathname.match(/^\/api\/v2\/v2\/jobs\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/applications\/?$/i)?.[1]?.toLowerCase();
+      return url.pathname
+        .match(/^\/api\/v2\/v2\/jobs\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/applications\/?$/i)?.[1]
+        ?.toLowerCase();
     } catch {
       return;
     }
@@ -21,15 +23,30 @@
 
   function publish(id, response) {
     if (!response.ok || response.status < 200 || response.status >= 300) return;
-    void response.clone().json().then((json) => {
-      const data = json?.data;
-      if (typeof data?.JobId !== "string" || data.JobId.toLowerCase() !== id ||
-        typeof data.id !== "string" || !data.id || !Number.isFinite(Date.parse(data.createdAt))) return;
-      window.postMessage({
-        type: channel, jobId: id, applicationId: data.id,
-        appliedAt: new Date(data.createdAt).toISOString(),
-      }, location.origin);
-    }).catch(() => {});
+    void response
+      .clone()
+      .json()
+      .then((json) => {
+        const data = json?.data;
+        if (
+          typeof data?.JobId !== "string" ||
+          data.JobId.toLowerCase() !== id ||
+          typeof data.id !== "string" ||
+          !data.id ||
+          !Number.isFinite(Date.parse(data.createdAt))
+        )
+          return;
+        window.postMessage(
+          {
+            type: channel,
+            jobId: id,
+            applicationId: data.id,
+            appliedAt: new Date(data.createdAt).toISOString(),
+          },
+          location.origin,
+        );
+      })
+      .catch(() => {});
   }
 
   const originalFetch = window.fetch;
@@ -53,20 +70,36 @@
   const originalSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function (...args) {
     const id = openedRequests.get(this);
-    if (id) this.addEventListener("load", () => {
-      if (this.status < 200 || this.status >= 300) return;
-      try {
-        const data = (this.responseType === "json" ? this.response : JSON.parse(this.responseText))?.data;
-        if (typeof data?.JobId !== "string" || data.JobId.toLowerCase() !== id ||
-          typeof data.id !== "string" || !data.id || !Number.isFinite(Date.parse(data.createdAt))) return;
-        window.postMessage({
-          type: channel, jobId: id, applicationId: data.id,
-          appliedAt: new Date(data.createdAt).toISOString(),
-        }, location.origin);
-      } catch {
-        // Ignore non-JSON or incomplete responses.
-      }
-    }, { once: true });
+    if (id)
+      this.addEventListener(
+        "load",
+        () => {
+          if (this.status < 200 || this.status >= 300) return;
+          try {
+            const data = (this.responseType === "json" ? this.response : JSON.parse(this.responseText))?.data;
+            if (
+              typeof data?.JobId !== "string" ||
+              data.JobId.toLowerCase() !== id ||
+              typeof data.id !== "string" ||
+              !data.id ||
+              !Number.isFinite(Date.parse(data.createdAt))
+            )
+              return;
+            window.postMessage(
+              {
+                type: channel,
+                jobId: id,
+                applicationId: data.id,
+                appliedAt: new Date(data.createdAt).toISOString(),
+              },
+              location.origin,
+            );
+          } catch {
+            // Ignore non-JSON or incomplete responses.
+          }
+        },
+        { once: true },
+      );
     return originalSend.apply(this, args);
   };
 })();

@@ -14,22 +14,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  STATUS_LABEL,
-  STATUS_STYLE,
-  progressPercent,
-  type ApplicationStatus,
-} from "@/applications/status";
+import { STATUS_LABEL, STATUS_STYLE, progressPercent, type ApplicationStatus } from "@/applications/status";
 import { JobFlagBadges } from "@/ui/components/ui/job-flag-badge";
 import { ApplicationDrawer } from "@/ui/components/applications/application-drawer";
 import { useToast } from "@/ui/components/ui/toaster";
 import { cn, formatAppliedDate } from "@/ui/utils";
-import {
-  bulkApplications,
-  changeApplicationStatus,
-  type ApplicationSortField,
-  type SortDirection,
-} from "@/ui/data";
+import { bulkApplications, changeApplicationStatus, type ApplicationSortField, type SortDirection } from "@/ui/data";
 
 export type ApplicationTableRow = {
   id: string;
@@ -87,16 +77,11 @@ function StageProgressBar({ status }: { status: ApplicationStatus }) {
         {Array.from({ length: segments }).map((_, i) => (
           <span
             key={i}
-            className={cn(
-              "h-1.5 flex-1 rounded-full",
-              i < filled ? color : "bg-slate-200 dark:bg-white/10",
-            )}
+            className={cn("h-1.5 flex-1 rounded-full", i < filled ? color : "bg-slate-200 dark:bg-white/10")}
           />
         ))}
       </div>
-      <span className="text-[11px] font-medium text-slate-400 tabular-nums dark:text-zinc-500">
-        {pct}%
-      </span>
+      <span className="text-[11px] font-medium text-slate-400 tabular-nums dark:text-zinc-500">{pct}%</span>
     </div>
   );
 }
@@ -122,9 +107,7 @@ export function ApplicationsTable({
 
   const [rows, setRows] = useState<ApplicationTableRow[]>(initialItems);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [openSortMenu, setOpenSortMenu] = useState<ApplicationSortField | null>(
-    null,
-  );
+  const [openSortMenu, setOpenSortMenu] = useState<ApplicationSortField | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [showColumnChooser, setShowColumnChooser] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<string[]>([]);
@@ -189,17 +172,13 @@ export function ApplicationsTable({
     if (!prevRow || prevRow.status === nextStatus) return;
 
     setRowBusyId(id);
-    setRows((cur) =>
-      cur.map((r) => (r.id === id ? { ...r, status: nextStatus } : r)),
-    );
+    setRows((cur) => cur.map((r) => (r.id === id ? { ...r, status: nextStatus } : r)));
     try {
       await changeApplicationStatus(id, nextStatus);
       toast(`Status updated to ${STATUS_LABEL[nextStatus]}`);
       router.refresh();
     } catch {
-      setRows((cur) =>
-        cur.map((r) => (r.id === id ? { ...r, status: prevRow.status } : r)),
-      );
+      setRows((cur) => cur.map((r) => (r.id === id ? { ...r, status: prevRow.status } : r)));
       toast("Failed to update status", "error");
     } finally {
       setRowBusyId(null);
@@ -212,9 +191,7 @@ export function ApplicationsTable({
     try {
       const ids = [...selectedIds];
       const data = await bulkApplications({ action: "status", ids, status });
-      setRows((cur) =>
-        cur.map((r) => (selectedIds.has(r.id) ? { ...r, status } : r)),
-      );
+      setRows((cur) => cur.map((r) => (selectedIds.has(r.id) ? { ...r, status } : r)));
       setSelectedIds(new Set());
       toast(
         `Updated ${data.updated ?? ids.length} application${ids.length === 1 ? "" : "s"} to ${STATUS_LABEL[status]}`,
@@ -255,8 +232,7 @@ export function ApplicationsTable({
       <div
         className={cn(
           "card flex flex-col overflow-hidden transition-all",
-          fullscreen &&
-            "fixed inset-3 z-40 rounded-2xl shadow-2xl dark:bg-[#16171C]",
+          fullscreen && "fixed inset-3 z-40 rounded-2xl shadow-2xl dark:bg-[#16171C]",
         )}
       >
         {/* Table Count & Controls Topbar (Data Table UI Kit style) */}
@@ -266,19 +242,13 @@ export function ApplicationsTable({
             <span className="font-semibold text-[#1C1C1C] tabular-nums dark:text-white">
               {startIndex}–{endIndex}
             </span>{" "}
-            from{" "}
-            <span className="font-semibold text-[#1C1C1C] tabular-nums dark:text-white">
-              {total}
-            </span>{" "}
-            results
+            from <span className="font-semibold text-[#1C1C1C] tabular-nums dark:text-white">{total}</span> results
           </p>
 
           <div className="flex items-center gap-2">
             {selectedIds.size > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-violet-50/80 px-2.5 py-1 text-xs dark:border-violet-500/30 dark:bg-violet-500/15">
-                <span className="font-semibold text-violet-700 dark:text-violet-300">
-                  {selectedIds.size} selected
-                </span>
+                <span className="font-semibold text-violet-700 dark:text-violet-300">{selectedIds.size} selected</span>
                 <select
                   aria-label="Bulk change status"
                   disabled={bulkBusy}
@@ -332,10 +302,26 @@ export function ApplicationsTable({
                 </button>
                 {showColumnChooser && (
                   <div className="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-white/10 dark:bg-[#1C1E24]">
-                    <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">Show columns</p>
+                    <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                      Show columns
+                    </p>
                     {OPTIONAL_COLUMNS.map((column) => (
-                      <label key={column.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 dark:text-zinc-200 dark:hover:bg-white/5">
-                        <input type="checkbox" checked={visibleColumns.includes(column.key)} onChange={(event) => setVisibleColumns((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} className="h-3.5 w-3.5 rounded accent-indigo-600" />
+                      <label
+                        key={column.key}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50 dark:text-zinc-200 dark:hover:bg-white/5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={visibleColumns.includes(column.key)}
+                          onChange={(event) =>
+                            setVisibleColumns((current) =>
+                              event.target.checked
+                                ? [...current, column.key]
+                                : current.filter((key) => key !== column.key),
+                            )
+                          }
+                          className="h-3.5 w-3.5 rounded accent-indigo-600"
+                        />
                         {column.label}
                       </label>
                     ))}
@@ -397,9 +383,7 @@ export function ApplicationsTable({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setOpenSortMenu((cur) =>
-                            cur === col.key ? null : col.key,
-                          );
+                          setOpenSortMenu((cur) => (cur === col.key ? null : col.key));
                         }}
                         className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white"
                       >
@@ -459,24 +443,77 @@ export function ApplicationsTable({
                   );
                 })}
 
-                <th scope="col" className="px-4 py-3">Location</th>
-                {fullscreen && visibleColumns.includes("employmentType") && <th className="px-4 py-3">Employment type</th>}
+                <th scope="col" className="px-4 py-3">
+                  Location
+                </th>
+                {fullscreen && visibleColumns.includes("employmentType") && (
+                  <th className="px-4 py-3">Employment type</th>
+                )}
                 {fullscreen && visibleColumns.includes("salary") && <th className="px-4 py-3">Salary</th>}
-                {fullscreen && visibleColumns.includes("companyLocation") && <th className="px-4 py-3">Company location</th>}
+                {fullscreen && visibleColumns.includes("companyLocation") && (
+                  <th className="px-4 py-3">Company location</th>
+                )}
                 {fullscreen && visibleColumns.includes("source") && <th className="px-4 py-3">Added via</th>}
                 {(() => {
                   const col = SORTABLE_COLUMNS.find((item) => item.key === "progress")!;
                   const isSorted = sortBy === col.key;
                   return (
-                    <th className={cn("hidden relative px-4 py-3 select-none lg:table-cell", isSorted && "border-t-2 border-t-violet-500 bg-[var(--table-sort-bg)] text-violet-700 dark:text-violet-300")}>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); setOpenSortMenu((cur) => cur === col.key ? null : col.key); }} className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white">
-                        Progress {isSorted ? (sortDir === "asc" ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />) : <ArrowUpDown className="h-3 w-3 opacity-45" />}
+                    <th
+                      className={cn(
+                        "hidden relative px-4 py-3 select-none lg:table-cell",
+                        isSorted &&
+                          "border-t-2 border-t-violet-500 bg-[var(--table-sort-bg)] text-violet-700 dark:text-violet-300",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenSortMenu((cur) => (cur === col.key ? null : col.key));
+                        }}
+                        className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white"
+                      >
+                        Progress{" "}
+                        {isSorted ? (
+                          sortDir === "asc" ? (
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-3 w-3 opacity-45" />
+                        )}
                       </button>
-                      {openSortMenu === col.key && <div onClick={(e) => e.stopPropagation()} className="absolute left-3 top-full z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-xs font-medium normal-case tracking-normal text-slate-700 shadow-lg dark:border-white/10 dark:bg-[#1C1E24] dark:text-zinc-200">
-                        <button type="button" onClick={() => applySort(col.key, "asc")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"><ArrowUp className="h-3.5 w-3.5" /> Ascending</button>
-                        <button type="button" onClick={() => applySort(col.key, "desc")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"><ArrowDown className="h-3.5 w-3.5" /> Descending</button>
-                        {isSorted && <button type="button" onClick={resetSort} className="mt-0.5 flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 text-left text-slate-400 hover:bg-slate-100 dark:border-white/10 dark:text-zinc-500 dark:hover:bg-white/5">Reset sort</button>}
-                      </div>}
+                      {openSortMenu === col.key && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute left-3 top-full z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 text-xs font-medium normal-case tracking-normal text-slate-700 shadow-lg dark:border-white/10 dark:bg-[#1C1E24] dark:text-zinc-200"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => applySort(col.key, "asc")}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" /> Ascending
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => applySort(col.key, "desc")}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" /> Descending
+                          </button>
+                          {isSorted && (
+                            <button
+                              type="button"
+                              onClick={resetSort}
+                              className="mt-0.5 flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 text-left text-slate-400 hover:bg-slate-100 dark:border-white/10 dark:text-zinc-500 dark:hover:bg-white/5"
+                            >
+                              Reset sort
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </th>
                   );
                 })()}
@@ -497,9 +534,7 @@ export function ApplicationsTable({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setOpenSortMenu((cur) =>
-                            cur === col.key ? null : col.key,
-                          );
+                          setOpenSortMenu((cur) => (cur === col.key ? null : col.key));
                         }}
                         className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#1C1C1C] dark:hover:text-white"
                       >
@@ -565,10 +600,7 @@ export function ApplicationsTable({
                       isSelected && "bg-violet-50/50 dark:bg-violet-500/10",
                     )}
                   >
-                    <td
-                      className="px-4 py-3"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -578,15 +610,8 @@ export function ApplicationsTable({
                       />
                     </td>
 
-                    <td
-                      className={cn(
-                        "max-w-[280px] px-4 py-3",
-                        sortBy === "jobTitle" && "bg-[var(--table-sort-bg)]",
-                      )}
-                    >
-                      <p className="truncate font-semibold text-[#1C1C1C] dark:text-zinc-100">
-                        {app.jobTitle}
-                      </p>
+                    <td className={cn("max-w-[280px] px-4 py-3", sortBy === "jobTitle" && "bg-[var(--table-sort-bg)]")}>
+                      <p className="truncate font-semibold text-[#1C1C1C] dark:text-zinc-100">{app.jobTitle}</p>
                       <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
                         {app.companyName}
                         {app.source === "EXTENSION" && (
@@ -621,20 +646,29 @@ export function ApplicationsTable({
                       {app.location || (app.companyLocation ? `Company: ${app.companyLocation}` : "—")}
                     </td>
 
-                    {fullscreen && visibleColumns.includes("employmentType") && <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">{app.employmentType || "—"}</td>}
-                    {fullscreen && visibleColumns.includes("salary") && <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">{app.salary || "—"}</td>}
-                    {fullscreen && visibleColumns.includes("companyLocation") && <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">{app.companyLocation || "—"}</td>}
-                    {fullscreen && visibleColumns.includes("source") && <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">{app.source}</td>}
+                    {fullscreen && visibleColumns.includes("employmentType") && (
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">
+                        {app.employmentType || "—"}
+                      </td>
+                    )}
+                    {fullscreen && visibleColumns.includes("salary") && (
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">{app.salary || "—"}</td>
+                    )}
+                    {fullscreen && visibleColumns.includes("companyLocation") && (
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">
+                        {app.companyLocation || "—"}
+                      </td>
+                    )}
+                    {fullscreen && visibleColumns.includes("source") && (
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-zinc-300">{app.source}</td>
+                    )}
 
                     <td className="hidden px-4 py-3 lg:table-cell">
                       <StageProgressBar status={app.status} />
                     </td>
 
                     <td
-                      className={cn(
-                        "px-4 py-3",
-                        sortBy === "status" && "bg-[var(--table-sort-bg)]",
-                      )}
+                      className={cn("px-4 py-3", sortBy === "status" && "bg-[var(--table-sort-bg)]")}
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -642,12 +676,7 @@ export function ApplicationsTable({
                           aria-label={`Status for ${app.jobTitle}`}
                           value={app.status}
                           disabled={rowBusyId === app.id}
-                          onChange={(e) =>
-                            void inlineStatusChange(
-                              app.id,
-                              e.target.value as ApplicationStatus,
-                            )
-                          }
+                          onChange={(e) => void inlineStatusChange(app.id, e.target.value as ApplicationStatus)}
                           className={cn(
                             "cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset outline-none transition",
                             STATUS_STYLE[app.status],
@@ -663,17 +692,11 @@ export function ApplicationsTable({
                             </option>
                           ))}
                         </select>
-                        <JobFlagBadges
-                          jobClosed={app.jobClosed}
-                          jobFlag={app.jobFlag}
-                        />
+                        <JobFlagBadges jobClosed={app.jobClosed} jobFlag={app.jobFlag} />
                       </div>
                     </td>
 
-                    <td
-                      className="px-4 py-3 text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="inline-flex items-center gap-1">
                         <Link
                           href={`/applications/${app.id}`}
@@ -733,9 +756,7 @@ export function ApplicationsTable({
         applicationId={drawerId}
         onClose={() => setDrawerId(null)}
         onStatusChanged={(id, status) => {
-          setRows((cur) =>
-            cur.map((r) => (r.id === id ? { ...r, status } : r)),
-          );
+          setRows((cur) => cur.map((r) => (r.id === id ? { ...r, status } : r)));
           router.refresh();
         }}
         onDeleted={(id) => {

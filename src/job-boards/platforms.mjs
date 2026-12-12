@@ -11,12 +11,15 @@ export function platformForUrl(value) {
     const url = new URL(value);
     if (url.protocol !== "https:") return undefined;
     for (const [platform, patterns] of Object.entries(boards)) {
-      if (patterns.some((pattern) => {
-        const host = pattern.slice("https://".length, -2);
-        return host.startsWith("*.")
-          ? url.hostname === host.slice(2) || url.hostname.endsWith(host.slice(1))
-          : url.hostname === host;
-      })) return platform;
+      if (
+        patterns.some((pattern) => {
+          const host = pattern.slice("https://".length, -2);
+          return host.startsWith("*.")
+            ? url.hostname === host.slice(2) || url.hostname.endsWith(host.slice(1))
+            : url.hostname === host;
+        })
+      )
+        return platform;
     }
   } catch {
     return undefined;
@@ -27,16 +30,23 @@ export function postingId(platform, value) {
   if (!value || platformForUrl(value) !== platform) return "";
   const url = new URL(value);
   switch (platform) {
-    case "Glints": return url.pathname.match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]?.toLowerCase() ?? "";
-    case "JobStreet": return url.pathname.match(/\/job\/(\d+)(?:\/|$)/)?.[1] ?? "";
-    case "LinkedIn": return url.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1] ??
-      (/^\d{1,24}$/.test(url.searchParams.get("currentJobId") ?? "") ? url.searchParams.get("currentJobId") : "");
+    case "Glints":
+      return url.pathname.match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]?.toLowerCase() ?? "";
+    case "JobStreet":
+      return url.pathname.match(/\/job\/(\d+)(?:\/|$)/)?.[1] ?? "";
+    case "LinkedIn":
+      return (
+        url.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1] ??
+        (/^\d{1,24}$/.test(url.searchParams.get("currentJobId") ?? "") ? url.searchParams.get("currentJobId") : "")
+      );
     case "Indeed": {
       const key = url.searchParams.get("jk") ?? url.searchParams.get("vjk") ?? "";
       return /^[a-f0-9]{16}$/i.test(key) ? key.toLowerCase() : "";
     }
-    case "Kalibrr": return url.pathname.match(/\/jobs\/(\d{1,24})(?:\/|$)/)?.[1] ?? "";
-    default: return "";
+    case "Kalibrr":
+      return url.pathname.match(/\/jobs\/(\d{1,24})(?:\/|$)/)?.[1] ?? "";
+    default:
+      return "";
   }
 }
 
@@ -52,7 +62,11 @@ export const indeedMyJobs = /^https:\/\/myjobs\.indeed\.com\/(?:applied|intervie
 
 const matchingIndeed = ["https://myjobs.indeed.com/*"];
 const script = (name, matches, files, world = "ISOLATED", runAt = "document_start") => ({
-  id: "applytrack-" + name, matches, js: files, world, runAt,
+  id: "applytrack-" + name,
+  matches,
+  js: files,
+  world,
+  runAt,
 });
 const scripts = {
   Glints: [
@@ -65,9 +79,24 @@ const scripts = {
   ],
   LinkedIn: [script("linkedin", boards.LinkedIn, ["adapters/content.js"], "ISOLATED", "document_idle")],
   Indeed: [
-    script("indeed-details", ["https://id.indeed.com/*", "https://www.indeed.com/*"], ["adapters/indeed-details.js"], "MAIN"),
-    script("indeed-details-bridge", ["https://id.indeed.com/*", "https://www.indeed.com/*"], ["adapters/indeed-details-bridge.js"]),
-    script("indeed", ["https://smartapply.indeed.com/*"], ["adapters/indeed-snapshot.js", "adapters/indeed-apply.js"], "ISOLATED", "document_idle"),
+    script(
+      "indeed-details",
+      ["https://id.indeed.com/*", "https://www.indeed.com/*"],
+      ["adapters/indeed-details.js"],
+      "MAIN",
+    ),
+    script(
+      "indeed-details-bridge",
+      ["https://id.indeed.com/*", "https://www.indeed.com/*"],
+      ["adapters/indeed-details-bridge.js"],
+    ),
+    script(
+      "indeed",
+      ["https://smartapply.indeed.com/*"],
+      ["adapters/indeed-snapshot.js", "adapters/indeed-apply.js"],
+      "ISOLATED",
+      "document_idle",
+    ),
     script("indeed-myjobs", matchingIndeed, ["adapters/indeed-myjobs.js"]),
     script("indeed-myjobs-page", matchingIndeed, ["adapters/indeed-myjobs-page.js"], "MAIN"),
   ],

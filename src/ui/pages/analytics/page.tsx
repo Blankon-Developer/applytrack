@@ -11,10 +11,7 @@ import { PlatformChart } from "@/ui/components/charts/platform-chart";
 import { PipelineChart } from "@/ui/components/charts/pipeline-chart";
 import { StatusPie } from "@/ui/components/charts/status-pie";
 import { ActivityHeatmap } from "@/ui/components/charts/activity-heatmap";
-import {
-  TimeframeTabs,
-  type TimeframeKey,
-} from "@/ui/components/analytics/timeframe-tabs";
+import { TimeframeTabs, type TimeframeKey } from "@/ui/components/analytics/timeframe-tabs";
 import { toPercent } from "@/ui/utils";
 
 const RANGE_MONTHS: Record<TimeframeKey, number> = {
@@ -25,27 +22,19 @@ const RANGE_MONTHS: Record<TimeframeKey, number> = {
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export default async function AnalyticsPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
+export default async function AnalyticsPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const rawRange = typeof sp.range === "string" ? sp.range : "6m";
-  const range: TimeframeKey =
-    rawRange === "3m" || rawRange === "6m" || rawRange === "12m"
-      ? rawRange
-      : "6m";
+  const range: TimeframeKey = rawRange === "3m" || rawRange === "6m" || rawRange === "12m" ? rawRange : "6m";
   const months = RANGE_MONTHS[range];
 
-  const [metrics, monthly, platforms, distribution, dailyActivity] =
-    await Promise.all([
-      getMetrics(),
-      getApplicationsPerMonth(months),
-      getPlatformPerformance(),
-      getStatusDistribution(),
-      getDailyActivity(168),
-    ]);
+  const [metrics, monthly, platforms, distribution, dailyActivity] = await Promise.all([
+    getMetrics(),
+    getApplicationsPerMonth(months),
+    getPlatformPerformance(),
+    getStatusDistribution(),
+    getDailyActivity(168),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -85,9 +74,7 @@ export default async function AnalyticsPage({
       {/* Daily Activity Heatmap */}
       <section className="card p-5">
         <div className="mb-3">
-          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-            Application activity
-          </h2>
+          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Application activity</h2>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
             Daily submission consistency across the past 24 weeks
           </p>
@@ -97,19 +84,13 @@ export default async function AnalyticsPage({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-5">
-          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-            Current pipeline
-          </h2>
-          <p className="mb-4 text-xs text-slate-500 dark:text-zinc-400">
-            Applications currently at each stage
-          </p>
+          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Current pipeline</h2>
+          <p className="mb-4 text-xs text-slate-500 dark:text-zinc-400">Applications currently at each stage</p>
           <PipelineChart data={distribution} />
         </section>
 
         <section className="card p-5">
-          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-            Status distribution
-          </h2>
+          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Status distribution</h2>
           <p className="mb-4 text-xs text-slate-500 dark:text-zinc-400">
             Current status across all tracked applications
           </p>
@@ -119,21 +100,15 @@ export default async function AnalyticsPage({
         <section className="card p-5 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-                Applications per month
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Last {months} months
-              </p>
+              <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Applications per month</h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">Last {months} months</p>
             </div>
           </div>
           <ApplicationsChart data={monthly} />
         </section>
 
         <section className="card p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-            Platform performance
-          </h2>
+          <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Platform performance</h2>
           <p className="mb-4 text-xs text-slate-500 dark:text-zinc-400">
             Interview conversion rate and volume per platform
           </p>
@@ -160,13 +135,8 @@ export default async function AnalyticsPage({
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                     {platforms.map((p) => (
-                      <tr
-                        key={p.platform}
-                        className="text-slate-700 dark:text-zinc-300"
-                      >
-                        <td className="py-2.5 font-semibold text-[#1C1C1C] dark:text-white">
-                          {p.platform}
-                        </td>
+                      <tr key={p.platform} className="text-slate-700 dark:text-zinc-300">
+                        <td className="py-2.5 font-semibold text-[#1C1C1C] dark:text-white">{p.platform}</td>
                         <td className="py-2.5 tabular-nums">{p.applications}</td>
                         <td className="py-2.5 tabular-nums">{p.interviews}</td>
                         <td className="py-2.5 tabular-nums">{p.offers}</td>
@@ -183,9 +153,7 @@ export default async function AnalyticsPage({
               </div>
             </>
           ) : (
-            <p className="py-10 text-center text-sm text-slate-500 dark:text-zinc-400">
-              No platform data yet.
-            </p>
+            <p className="py-10 text-center text-sm text-slate-500 dark:text-zinc-400">No platform data yet.</p>
           )}
         </section>
       </div>

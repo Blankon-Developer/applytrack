@@ -23,14 +23,22 @@ async function resolvePage(route) {
   const url = new URL(route, location.href);
   const searchParams = Promise.resolve(Object.fromEntries(url.searchParams));
   switch (url.pathname) {
-    case "/": return DashboardPage();
-    case "/applications": return ApplicationsPage({ searchParams });
-    case "/applications/new": return NewApplicationPage();
-    case "/analytics": return AnalyticsPage({ searchParams });
-    case "/reminders": return RemindersPage();
-    case "/insights": return InsightsPage();
-    case "/sync": return SyncPage();
-    case "/settings": return <LocalSettings settings={(await readData()).settings} />;
+    case "/":
+      return DashboardPage();
+    case "/applications":
+      return ApplicationsPage({ searchParams });
+    case "/applications/new":
+      return NewApplicationPage();
+    case "/analytics":
+      return AnalyticsPage({ searchParams });
+    case "/reminders":
+      return RemindersPage();
+    case "/insights":
+      return InsightsPage();
+    case "/sync":
+      return SyncPage();
+    case "/settings":
+      return <LocalSettings settings={(await readData()).settings} />;
     default: {
       const match = url.pathname.match(/^\/applications\/([^/]+)(\/edit)?$/);
       if (!match) return <NotFound />;
@@ -94,7 +102,9 @@ function Dashboard() {
       }
     }
     void load();
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [route, revision]);
 
   useEffect(() => {
@@ -111,16 +121,30 @@ function Dashboard() {
     };
   }, [unlocked]);
 
-  if (error) return <main className="mx-auto max-w-md space-y-4 p-6">
-    <h1 className="text-xl font-bold">ApplyTrack could not open</h1>
-    <p role="alert">{error}</p>
-    <button className="btn-secondary" onClick={refresh}>Try again</button>
-  </main>;
-  if (!unlocked) return <main className="p-6" aria-busy="true">Opening ApplyTrack…</main>;
+  if (error)
+    return (
+      <main className="mx-auto max-w-md space-y-4 p-6">
+        <h1 className="text-xl font-bold">ApplyTrack could not open</h1>
+        <p role="alert">{error}</p>
+        <button className="btn-secondary" onClick={refresh}>
+          Try again
+        </button>
+      </main>
+    );
+  if (!unlocked)
+    return (
+      <main className="p-6" aria-busy="true">
+        Opening ApplyTrack…
+      </main>
+    );
 
   return <AppShell dataRevision={revision}>{page}</AppShell>;
 }
 
 createRoot(document.getElementById("dashboard")).render(
-  <ThemeProvider><ToastProvider><Dashboard /></ToastProvider></ThemeProvider>,
+  <ThemeProvider>
+    <ToastProvider>
+      <Dashboard />
+    </ToastProvider>
+  </ThemeProvider>,
 );

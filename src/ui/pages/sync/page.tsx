@@ -55,8 +55,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
     name: "Indeed",
     badge: "Real-Time Status + Smart Apply",
     capabilities: ["Smart Apply auto-capture", "Live My Jobs status mirror", "Explicit reset support"],
-    summary:
-      "Captures Indeed Smart Apply submissions and mirrors status updates made in My jobs → Update status.",
+    summary: "Captures Indeed Smart Apply submissions and mirrors status updates made in My jobs → Update status.",
     steps: [
       "Keep Auto-Capture enabled in the extension for Smart Apply & live status mirroring.",
       "To recover missed changes, open myjobs.indeed.com/applied and click Sync Indeed.",
@@ -66,8 +65,7 @@ const PLATFORM_GUIDES: PlatformGuide[] = [
     name: "Kalibrr",
     badge: "Extension Sync",
     capabilities: ["Completed applications", "Application status", "Closed jobs"],
-    summary:
-      "Imports completed applications from your signed-in Kalibrr session.",
+    summary: "Imports completed applications from your signed-in Kalibrr session.",
     steps: [
       "Open any page in your signed-in Kalibrr job seeker tab.",
       "Open the ApplyTrack extension and click Sync Kalibrr.",
@@ -100,24 +98,18 @@ export default async function SyncPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-[#1C1C1C] dark:text-white">
-                        {guide.name}
-                      </h3>
+                      <h3 className="text-base font-bold text-[#1C1C1C] dark:text-white">{guide.name}</h3>
                       <span className="badge bg-slate-100 text-slate-700 ring-slate-200/80 dark:bg-white/10 dark:text-zinc-300 dark:ring-white/10">
                         {guide.badge}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
-                      {guide.summary}
-                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">{guide.summary}</p>
                   </div>
                   <div className="shrink-0 rounded-xl bg-slate-50 px-3 py-1.5 text-right dark:bg-white/[0.04]">
                     <p className="text-lg font-bold leading-none text-[#1C1C1C] tabular-nums dark:text-white">
                       {count}
                     </p>
-                    <p className="mt-0.5 text-[10px] font-medium text-slate-400 dark:text-zinc-500">
-                      tracked
-                    </p>
+                    <p className="mt-0.5 text-[10px] font-medium text-slate-400 dark:text-zinc-500">tracked</p>
                   </div>
                 </div>
 
@@ -154,9 +146,7 @@ export default async function SyncPage() {
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-400 dark:border-white/10 dark:text-zinc-500">
                 <span className="inline-flex items-center gap-1">
                   <RefreshCw className="h-3 w-3" />
-                  {stat?.lastUpdatedAt
-                    ? `Last activity ${formatDate(stat.lastUpdatedAt)}`
-                    : "No synced jobs yet"}
+                  {stat?.lastUpdatedAt ? `Last activity ${formatDate(stat.lastUpdatedAt)}` : "No synced jobs yet"}
                 </span>
               </div>
             </section>

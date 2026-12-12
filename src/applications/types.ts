@@ -1,6 +1,7 @@
 ﻿import type { ApplicationStatus } from "./status";
 
-export type ApplicationSortField = "appliedAt" | "jobTitle" | "companyName" | "platform" | "status" | "lastStatusChangeAt" | "progress";
+export type ApplicationSortField =
+  "appliedAt" | "jobTitle" | "companyName" | "platform" | "status" | "lastStatusChangeAt" | "progress";
 export type SortDirection = "asc" | "desc";
 
 export type ApplicationRecord = {
@@ -35,7 +36,10 @@ export type ApplicationRecord = {
   }[];
 };
 
-export type Application = Omit<ApplicationRecord, "history" | "appliedAt" | "createdAt" | "updatedAt" | "lastStatusChangeAt" | "jobUrl" | "jobFlag"> & {
+export type Application = Omit<
+  ApplicationRecord,
+  "history" | "appliedAt" | "createdAt" | "updatedAt" | "lastStatusChangeAt" | "jobUrl" | "jobFlag"
+> & {
   appliedAt: Date;
   createdAt: Date;
   updatedAt: Date;

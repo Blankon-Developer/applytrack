@@ -2,20 +2,10 @@ import { changeApplicationStatus, deleteApplication, getApplication } from "@/ui
 import type { Application } from "@/applications/types";
 import Link from "@/ui/navigation";
 import { useEffect, useState } from "react";
-import {
-  ArrowUpRight,
-  ExternalLink,
-  Pencil,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { StatusBadge } from "@/ui/components/ui/status-badge";
 import { JobFlagBadges } from "@/ui/components/ui/job-flag-badge";
-import {
-  STATUS_LABEL,
-  progressPercent,
-  type ApplicationStatus,
-} from "@/applications/status";
+import { STATUS_LABEL, progressPercent, type ApplicationStatus } from "@/applications/status";
 import { formatAppliedDate, formatDateTime } from "@/ui/utils";
 import { useToast } from "@/ui/components/ui/toaster";
 
@@ -108,10 +98,7 @@ export function ApplicationDrawer({
       aria-modal="true"
       aria-label="Application preview"
     >
-      <div
-        className="fixed inset-0 bg-black/35 backdrop-blur-[1px]"
-        onClick={onClose}
-      />
+      <div className="fixed inset-0 bg-black/35 backdrop-blur-[1px]" onClick={onClose} />
 
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#16171C]">
         {/* Header */}
@@ -152,10 +139,7 @@ export function ApplicationDrawer({
               <div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={detail.status} />
-                  <JobFlagBadges
-                    jobClosed={detail.jobClosed}
-                    jobFlag={detail.jobFlag}
-                  />
+                  <JobFlagBadges jobClosed={detail.jobClosed} jobFlag={detail.jobFlag} />
                   {detail.source !== "MANUAL" && (
                     <span className="badge bg-indigo-50 text-indigo-700 ring-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30">
                       {detail.source === "EXTENSION" ? "Auto-captured" : "Synced"}
@@ -205,9 +189,7 @@ export function ApplicationDrawer({
                   className="input"
                   value={detail.status}
                   disabled={busy}
-                  onChange={(e) =>
-                    void handleStatusChange(e.target.value as ApplicationStatus)
-                  }
+                  onChange={(e) => void handleStatusChange(e.target.value as ApplicationStatus)}
                 >
                   {Object.entries(STATUS_LABEL).map(([val, label]) => (
                     <option key={val} value={val}>
@@ -220,33 +202,23 @@ export function ApplicationDrawer({
               {/* Metadata */}
               <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs dark:border-white/10 dark:bg-white/[0.03]">
                 <div>
-                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">
-                    Employment
-                  </dt>
+                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">Employment</dt>
                   <dd className="mt-0.5 font-medium text-[#1C1C1C] dark:text-zinc-200">
                     {detail.employmentType || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">
-                    Salary
-                  </dt>
-                  <dd className="mt-0.5 font-medium text-[#1C1C1C] dark:text-zinc-200">
-                    {detail.salary || "—"}
-                  </dd>
+                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">Salary</dt>
+                  <dd className="mt-0.5 font-medium text-[#1C1C1C] dark:text-zinc-200">{detail.salary || "—"}</dd>
                 </div>
                 <div>
-                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">
-                    Last update
-                  </dt>
+                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">Last update</dt>
                   <dd className="mt-0.5 font-medium text-[#1C1C1C] dark:text-zinc-200">
                     {formatDateTime(detail.lastStatusChangeAt)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">
-                    Posting
-                  </dt>
+                  <dt className="font-semibold text-slate-400 dark:text-zinc-500">Posting</dt>
                   <dd className="mt-0.5">
                     {detail.jobUrl ? (
                       <a
@@ -282,9 +254,7 @@ export function ApplicationDrawer({
                       <div className="flex flex-col items-center">
                         <span
                           className={`mt-1 h-2 w-2 rounded-full ${
-                            idx === 0
-                              ? "bg-indigo-500 ring-4 ring-indigo-500/15"
-                              : "bg-slate-300 dark:bg-zinc-600"
+                            idx === 0 ? "bg-indigo-500 ring-4 ring-indigo-500/15" : "bg-slate-300 dark:bg-zinc-600"
                           }`}
                         />
                         {idx < detail.statusHistory.length - 1 && (
@@ -297,14 +267,8 @@ export function ApplicationDrawer({
                             ? `${STATUS_LABEL[h.oldStatus]} → ${STATUS_LABEL[h.newStatus]}`
                             : STATUS_LABEL[h.newStatus]}
                         </p>
-                        <p className="text-[11px] text-slate-400 dark:text-zinc-500">
-                          {formatDateTime(h.changedAt)}
-                        </p>
-                        {h.note && (
-                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                            {h.note}
-                          </p>
-                        )}
+                        <p className="text-[11px] text-slate-400 dark:text-zinc-500">{formatDateTime(h.changedAt)}</p>
+                        {h.note && <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">{h.note}</p>}
                       </div>
                     </li>
                   ))}
@@ -317,10 +281,7 @@ export function ApplicationDrawer({
         {/* Footer Actions */}
         {detail && (
           <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-white/10">
-            <Link
-              href={`/applications/${detail.id}/edit`}
-              className="btn-secondary !px-3 !py-1.5 !text-xs"
-            >
+            <Link href={`/applications/${detail.id}/edit`} className="btn-secondary !px-3 !py-1.5 !text-xs">
               <Pencil className="h-3.5 w-3.5" /> Edit
             </Link>
             <button

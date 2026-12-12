@@ -118,10 +118,7 @@ const STATUS_MAPS: Record<PlatformName, Record<string, ApplicationStatus>> = {
  * Map a raw platform status to ApplyTrack's canonical status.
  * Unknown statuses stay at APPLIED — the raw status is kept in history notes.
  */
-export function mapPlatformStatus(
-  platform: PlatformName,
-  raw?: string | null,
-): ApplicationStatus {
+export function mapPlatformStatus(platform: PlatformName, raw?: string | null): ApplicationStatus {
   const mapped = STATUS_MAPS[platform][statusKey(raw)];
   return mapped ?? "APPLIED";
 }

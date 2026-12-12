@@ -7,33 +7,47 @@ const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 
 async function scriptResult(tab, func, args = []) {
   const [entry] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id }, world: "MAIN", func, args,
+    target: { tabId: tab.id },
+    world: "MAIN",
+    func,
+    args,
   });
   return entry?.result;
 }
 
 export async function fetchKalibrrPostingLocation(tab, origin, id) {
-  return scriptResult(tab, async (expectedOrigin, jobId) => {
-    if (location.origin !== expectedOrigin || !/^\d{1,24}$/.test(jobId)) return "";
-    const response = await fetch("/kjp/jobs/" + jobId, {
-      credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(4_000),
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) return "";
-    const job = await response.json();
-    if (String(job?.id) !== jobId) return "";
-    const address = [job.google_location?.formatted_address, job.google_location?.raw_string]
-      .find((value) => typeof value === "string" && value.trim());
-    return address?.trim().slice(0, 200) ?? "";
-  }, [origin, id]).catch(() => "");
+  return scriptResult(
+    tab,
+    async (expectedOrigin, jobId) => {
+      if (location.origin !== expectedOrigin || !/^\d{1,24}$/.test(jobId)) return "";
+      const response = await fetch("/kjp/jobs/" + jobId, {
+        credentials: "same-origin",
+        redirect: "error",
+        signal: AbortSignal.timeout(4_000),
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return "";
+      const job = await response.json();
+      if (String(job?.id) !== jobId) return "";
+      const address = [job.google_location?.formatted_address, job.google_location?.raw_string].find(
+        (value) => typeof value === "string" && value.trim(),
+      );
+      return address?.trim().slice(0, 200) ?? "";
+    },
+    [origin, id],
+  ).catch(() => "");
 }
 
 async function readLinkedIn(tab) {
   const stage = linkedInStage(tab.url) ?? "applied";
   const ownTab = !linkedInStage(tab.url);
-  const tracker = ownTab ? await chrome.tabs.create({
-    active: false, windowId: tab.windowId, url: "https://www.linkedin.com/jobs-tracker/?stage=" + stage,
-  }) : tab;
+  const tracker = ownTab
+    ? await chrome.tabs.create({
+        active: false,
+        windowId: tab.windowId,
+        url: "https://www.linkedin.com/jobs-tracker/?stage=" + stage,
+      })
+    : tab;
   try {
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
@@ -41,7 +55,10 @@ async function readLinkedIn(tab) {
       if (current.status === "complete" && linkedInStage(current.url) === stage) {
         const jobs = await scriptResult(tracker, readLinkedInTrackerJobs, [stage]);
         if (Array.isArray(jobs)) return { stage, jobs };
-      } else if (current.status === "complete" && /\/(?:login|checkpoint|authwall)(?:[/?#]|$)/i.test(current.url ?? "")) {
+      } else if (
+        current.status === "complete" &&
+        /\/(?:login|checkpoint|authwall)(?:[/?#]|$)/i.test(current.url ?? "")
+      ) {
         break;
       }
       await delay(500);
@@ -60,8 +77,13 @@ async function readJobStreet(tab) {
   try {
     const jobs = await new Promise((resolve, reject) => {
       jobStreetRequests.set(appliedTab.id, resolve);
-      timer = setTimeout(() => reject(new Error("JobStreet did not return Applied Jobs. Sign in and try again.")), 25_000);
-      const load = ownTab ? chrome.tabs.update(appliedTab.id, { url: jobStreetUrl }) : chrome.tabs.reload(appliedTab.id);
+      timer = setTimeout(
+        () => reject(new Error("JobStreet did not return Applied Jobs. Sign in and try again.")),
+        25_000,
+      );
+      const load = ownTab
+        ? chrome.tabs.update(appliedTab.id, { url: jobStreetUrl })
+        : chrome.tabs.reload(appliedTab.id);
       void load.catch(reject);
     });
     return { jobs };
@@ -81,7 +103,8 @@ export function acceptJobStreetRows(sender, jobs) {
 }
 
 async function readIndeedSnapshot(tabId) {
-  const snapshot = await chrome.tabs.sendMessage(tabId, { type: "APPLYTRACK_READ_INDEED_STATUSES" }, { frameId: 0 })
+  const snapshot = await chrome.tabs
+    .sendMessage(tabId, { type: "APPLYTRACK_READ_INDEED_STATUSES" }, { frameId: 0 })
     .catch(() => null);
   if (snapshot?.jobs?.length || snapshot?.listRead) {
     return { jobs: snapshot.jobs, skipped: snapshot.unknownStatuses ?? 0 };
@@ -97,7 +120,9 @@ async function readIndeed(tab) {
 
   const path = isMyJobs ? new URL(tab.url).pathname : "/applied";
   const myJobs = await chrome.tabs.create({
-    active: false, windowId: tab.windowId, url: "https://myjobs.indeed.com" + path,
+    active: false,
+    windowId: tab.windowId,
+    url: "https://myjobs.indeed.com" + path,
   });
   try {
     const deadline = Date.now() + 20_000;
@@ -118,17 +143,23 @@ async function readIndeed(tab) {
 }
 
 export async function fetchBoardRows(tab, platform, glintsKnownLocationIds) {
-  if (platformForUrl(tab.url) !== platform) throw new Error("The active tab changed. Open the job board and try again.");
+  if (platformForUrl(tab.url) !== platform)
+    throw new Error("The active tab changed. Open the job board and try again.");
   switch (platform) {
-    case "Glints": return pullGlintsPayloads(glintsKnownLocationIds);
-    case "JobStreet": return readJobStreet(tab);
-    case "LinkedIn": return readLinkedIn(tab);
-    case "Indeed": return readIndeed(tab);
+    case "Glints":
+      return pullGlintsPayloads(glintsKnownLocationIds);
+    case "JobStreet":
+      return readJobStreet(tab);
+    case "LinkedIn":
+      return readLinkedIn(tab);
+    case "Indeed":
+      return readIndeed(tab);
     case "Kalibrr": {
       const result = await scriptResult(tab, readKalibrrApplications, [true]);
       if (!Array.isArray(result?.jobs)) throw new Error(result?.error ?? "Could not read applications from Kalibrr.");
       return result;
     }
-    default: throw new Error("Open a supported job board.");
+    default:
+      throw new Error("Open a supported job board.");
   }
 }

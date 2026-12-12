@@ -106,27 +106,32 @@ function fromJsonLd() {
   for (const s of scripts) {
     try {
       const data = JSON.parse(s.textContent);
-      const list = (Array.isArray(data) ? data : [data])
-        .flatMap((node) => [node, ...(Array.isArray(node?.["@graph"]) ? node["@graph"] : [])]);
+      const list = (Array.isArray(data) ? data : [data]).flatMap((node) => [
+        node,
+        ...(Array.isArray(node?.["@graph"]) ? node["@graph"] : []),
+      ]);
       for (const node of list) {
         if (node?.["@type"] === "JobPosting" || node?.["@type"]?.includes?.("JobPosting")) {
           return {
             jobTitle: node.title ?? "",
             companyName:
-              (typeof node.hiringOrganization === "string"
-                ? node.hiringOrganization
-                : node.hiringOrganization?.name) ?? "",
-            location: [node.jobLocation].flat().map((place) => {
-              const address = place?.address;
-              if (typeof address === "string") return address.trim();
-              const parts = [address?.addressLocality, address?.addressRegion]
-                .filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim());
-              const country = address?.addressCountry?.name ?? address?.addressCountry;
-              return [...new Set(parts)].join(", ") || (typeof country === "string" ? country.trim() : "");
-            }).filter(Boolean).join(" · ") || (node.jobLocationType === "TELECOMMUTE" ? "Remote" : ""),
-            employmentType: Array.isArray(node.employmentType)
-              ? node.employmentType[0]
-              : node.employmentType ?? "",
+              (typeof node.hiringOrganization === "string" ? node.hiringOrganization : node.hiringOrganization?.name) ??
+              "",
+            location:
+              [node.jobLocation]
+                .flat()
+                .map((place) => {
+                  const address = place?.address;
+                  if (typeof address === "string") return address.trim();
+                  const parts = [address?.addressLocality, address?.addressRegion]
+                    .filter((value) => typeof value === "string" && value.trim())
+                    .map((value) => value.trim());
+                  const country = address?.addressCountry?.name ?? address?.addressCountry;
+                  return [...new Set(parts)].join(", ") || (typeof country === "string" ? country.trim() : "");
+                })
+                .filter(Boolean)
+                .join(" · ") || (node.jobLocationType === "TELECOMMUTE" ? "Remote" : ""),
+            employmentType: Array.isArray(node.employmentType) ? node.employmentType[0] : (node.employmentType ?? ""),
             salary: jsonLdSalary(node),
             description: (node.description ?? "").replace(/<[^>]+>/g, " ").slice(0, 3000),
           };
@@ -141,15 +146,21 @@ function fromJsonLd() {
 
 function companyNearJobTitle(selector, companyLink) {
   const heading = document.querySelector(selector) ?? document.querySelector("h1");
-  const header = heading?.closest([
-    "header", "[data-testid*='JobInfoHeader']",
-    ".job-details-jobs-unified-top-card", ".jobs-unified-top-card",
-    ".jobsearch-JobInfoHeader",
-  ].join(", "));
+  const header = heading?.closest(
+    [
+      "header",
+      "[data-testid*='JobInfoHeader']",
+      ".job-details-jobs-unified-top-card",
+      ".jobs-unified-top-card",
+      ".jobsearch-JobInfoHeader",
+    ].join(", "),
+  );
   if (!header) return "";
-  const names = new Set([...header.querySelectorAll(companyLink)]
-    .map((link) => (link.innerText ?? "").trim().replace(/\s+/g, " "))
-    .filter(Boolean));
+  const names = new Set(
+    [...header.querySelectorAll(companyLink)]
+      .map((link) => (link.innerText ?? "").trim().replace(/\s+/g, " "))
+      .filter(Boolean),
+  );
   return names.size === 1 ? [...names][0] : "";
 }
 
@@ -161,17 +172,19 @@ function linkedInDetailsNearApply(button) {
     const links = node.querySelectorAll("a[href*='/company/'], a[href*='/showcase/']");
     const names = new Set([...links].map((link) => link.innerText?.trim()).filter(Boolean));
     if (names.size > 1) return {};
-    if (names.size === 1) return {
-      jobTitle: headings[0].innerText?.trim().slice(0, 200),
-      companyName: [...names][0].slice(0, 200),
-    };
+    if (names.size === 1)
+      return {
+        jobTitle: headings[0].innerText?.trim().slice(0, 200),
+        companyName: [...names][0].slice(0, 200),
+      };
   }
   return {};
 }
 
 function selectedLinkedInJobId() {
   if (!/^\/jobs\//i.test(location.pathname)) return;
-  const id = location.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1] ??
+  const id =
+    location.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d{1,24})\/?$/i)?.[1] ??
     new URLSearchParams(location.search).get("currentJobId");
   return /^\d{1,24}$/.test(id ?? "") ? id : undefined;
 }
@@ -181,7 +194,9 @@ function linkedInSelectedCard(id) {
   const card = document.querySelector(`[data-job-id="${id}"], [data-occludable-job-id="${id}"]`);
   if (!card) return {};
   const title = card.querySelector(".job-card-list__title, a[href*='/jobs/view/']");
-  const company = card.querySelector(".job-card-container__primary-description, .artdeco-entity-lockup__subtitle, [data-testid='company-name']");
+  const company = card.querySelector(
+    ".job-card-container__primary-description, .artdeco-entity-lockup__subtitle, [data-testid='company-name']",
+  );
   return { jobTitle: title?.innerText?.trim(), companyName: company?.innerText?.trim() };
 }
 
@@ -196,10 +211,7 @@ function scrapePage() {
   // Platform-specific selectors (best-effort, kept short & resilient)
   if (platform === "LinkedIn") {
     const card = linkedInSelectedCard(linkedInId);
-    jobTitle ||= firstText([
-      ".job-details-jobs-unified-top-card__job-title h1",
-      ".jobs-unified-top-card__job-title",
-    ]);
+    jobTitle ||= firstText([".job-details-jobs-unified-top-card__job-title h1", ".jobs-unified-top-card__job-title"]);
     jobTitle ||= card.jobTitle;
     companyName ||= firstText([
       ".job-details-jobs-unified-top-card__company-name",
@@ -242,14 +254,22 @@ function scrapePage() {
   jobTitle ||= platform === "LinkedIn" ? "" : document.title.split(/[|\-–]/)[0].trim();
   const canonical = linkedInId
     ? `https://www.linkedin.com/jobs/view/${linkedInId}`
-    : document.querySelector('link[rel="canonical"]')?.href ?? location.href;
+    : (document.querySelector('link[rel="canonical"]')?.href ?? location.href);
 
   return {
     jobTitle,
     companyName,
     platform,
-    location: (jsonLd.location || firstText(["[data-automation='job-detail-location']", "[data-test-job-location]",
-      "[data-testid='job-location']", ".topcard__flavor--bullet", ".location"])).slice(0, 200),
+    location: (
+      jsonLd.location ||
+      firstText([
+        "[data-automation='job-detail-location']",
+        "[data-test-job-location]",
+        "[data-testid='job-location']",
+        ".topcard__flavor--bullet",
+        ".location",
+      ])
+    ).slice(0, 200),
     employmentType: (() => {
       const raw = jsonLd.employmentType || findEmploymentType();
       return EMPLOYMENT_TYPE_WORDS[raw.toLowerCase()] || raw;
@@ -268,11 +288,11 @@ function scrapePage() {
  * when the flow opens, while the job details are still on screen.
  */
 
-const LINKEDIN_EASY_APPLY_RE =
-  /\b(?:(?:easy|quick)[\s_-]*apply|(?:lamar|melamar|lamaran)\s+(?:mudah|cepat))\b/i;
+const LINKEDIN_EASY_APPLY_RE = /\b(?:(?:easy|quick)[\s_-]*apply|(?:lamar|melamar|lamaran)\s+(?:mudah|cepat))\b/i;
 const LINKEDIN_EXTERNAL_APPLY_RE =
   /^(?:apply(?: now| for this job)?|lamar(?: sekarang| pekerjaan ini)?|melamar|ajukan lamaran)$|^(?:apply (?:to|for|on|at)|(?:lamar|melamar) (?:untuk|ke|di|posisi))\s/i;
-const LINKEDIN_EXTERNAL_HINT_RE = /\b(?:company (?:site|website)|external (?:site|website)|apply off[ -]?site|situs (?:web )?(?:perusahaan|eksternal)|situs pihak ketiga)\b/i;
+const LINKEDIN_EXTERNAL_HINT_RE =
+  /\b(?:company (?:site|website)|external (?:site|website)|apply off[ -]?site|situs (?:web )?(?:perusahaan|eksternal)|situs pihak ketiga)\b/i;
 const LINKEDIN_NEW_TAB_RE =
   /[\s,.:—–-]*(?:\(\s*)?(?:(?:opens?|opening)(?: (?:in|a|new|another))* (?:tab|window)|(?:membuka|dibuka)(?: (?:di|dalam))? (?:tab|jendela) baru)\s*\)?[.!]?$/i;
 const LINKEDIN_TRACKER_QUESTION_RE =
@@ -293,12 +313,7 @@ let linkedinSuccessWasVisible = false;
 
 function labelOf(el) {
   if (!el) return "";
-  return [
-    el.getAttribute?.("aria-label"),
-    el.getAttribute?.("title"),
-    el.getAttribute?.("data-testid"),
-    el.innerText,
-  ]
+  return [el.getAttribute?.("aria-label"), el.getAttribute?.("title"), el.getAttribute?.("data-testid"), el.innerText]
     .filter(Boolean)
     .join(" ");
 }
@@ -332,8 +347,10 @@ function sendCapture(payload, reason) {
 }
 
 function isLinkedInClickedApplyTracker() {
-  return /^\/jobs-tracker\/?$/i.test(location.pathname) &&
-    new URLSearchParams(location.search).get("stage") === "clicked_apply";
+  return (
+    /^\/jobs-tracker\/?$/i.test(location.pathname) &&
+    new URLSearchParams(location.search).get("stage") === "clicked_apply"
+  );
 }
 
 let linkedInTrackerJob;
@@ -358,12 +375,19 @@ function isLinkedInTrackerConfirmation(button) {
     const [[id, link]] = links;
     const cleanTitle = (value) => value.replace(/\s*\((?:pekerjaan terverifikasi|verified job)\)\s*$/i, "").trim();
     const jobTitle = cleanTitle((link.innerText ?? "").split(/\r?\n/)[0]);
-    const lines = (node.innerText ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const lines = (node.innerText ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
     const index = lines.findIndex((line) => cleanTitle(line) === jobTitle);
     const companyLine = index < 0 ? "" : lines.slice(index + 1).find((line) => cleanTitle(line) !== jobTitle);
     const companyName = companyLine?.split(/[·•]/)[0].trim();
-    if (id && jobTitle && companyName &&
-      !/^(?:posted|diposting|dibagikan|anda|did you|add (?:a )?note|tambahkan catatan)\b/i.test(companyName)) {
+    if (
+      id &&
+      jobTitle &&
+      companyName &&
+      !/^(?:posted|diposting|dibagikan|anda|did you|add (?:a )?note|tambahkan catatan)\b/i.test(companyName)
+    ) {
       return { id, jobTitle: jobTitle.slice(0, 200), companyName: companyName.slice(0, 200) };
     }
     return;
@@ -374,11 +398,16 @@ function isLinkedInTrackerConfirmation(button) {
 function isLinkedInExternalApply(button, label) {
   if (LINKEDIN_EASY_APPLY_RE.test(label)) return false;
   const labels = [button.innerText, button.getAttribute("aria-label"), button.getAttribute("title")];
-  return labels.some((value) => {
-    const text = (value ?? "").trim().replace(/\s+/g, " ").replace(LINKEDIN_NEW_TAB_RE, "").trim();
-    return LINKEDIN_EXTERNAL_APPLY_RE.test(text);
-  }) || LINKEDIN_EXTERNAL_HINT_RE.test(label) ||
-    /\b(?:apply[-_](?:external|offsite)|(?:external|offsite)[-_]apply)\b/i.test(button.getAttribute("data-testid") ?? "");
+  return (
+    labels.some((value) => {
+      const text = (value ?? "").trim().replace(/\s+/g, " ").replace(LINKEDIN_NEW_TAB_RE, "").trim();
+      return LINKEDIN_EXTERNAL_APPLY_RE.test(text);
+    }) ||
+    LINKEDIN_EXTERNAL_HINT_RE.test(label) ||
+    /\b(?:apply[-_](?:external|offsite)|(?:external|offsite)[-_]apply)\b/i.test(
+      button.getAttribute("data-testid") ?? "",
+    )
+  );
 }
 
 function watchLinkedInTrackerConfirmation() {
@@ -392,10 +421,15 @@ function watchLinkedInTrackerConfirmation() {
     const pattern = promotesApplication
       ? /\b(?:dipindahkan ke\s+["“]?dilamar|moved to\s+["“]?applied)\b/i
       : /(?:dipindahkan ke.{0,100}\bdiklik lamar\b|moved to.{0,100}\bclicked apply\b)/i;
-    const notices = document.querySelectorAll("a[href*='jobs-tracker'], [role='alert'], [role='status'], [aria-live], button, [role='link']");
+    const notices = document.querySelectorAll(
+      "a[href*='jobs-tracker'], [role='alert'], [role='status'], [aria-live], button, [role='link']",
+    );
     const current = [...notices].some((notice) => {
-      if (notice.matches?.("button, [role='link']") &&
-        !/^(?:diklik lamar|clicked apply|dilamar|applied)$/i.test(notice.innerText?.trim() ?? "")) return false;
+      if (
+        notice.matches?.("button, [role='link']") &&
+        !/^(?:diklik lamar|clicked apply|dilamar|applied)$/i.test(notice.innerText?.trim() ?? "")
+      )
+        return false;
       if (!notice.getClientRects().length) return false;
       for (let node = notice, depth = 0; node && depth < 5; node = node.parentElement, depth++) {
         const text = (node.innerText ?? "").trim().replace(/\s+/g, " ");
@@ -417,7 +451,13 @@ function watchLinkedInTrackerConfirmation() {
       }
     }
     observed = confirmation;
-  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "aria-hidden"] });
+  }).observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["hidden", "aria-hidden"],
+  });
 }
 
 /** Phase 2: completion detected — send the (snapshotted) application. */
@@ -490,8 +530,8 @@ if (capturePlatform === "LinkedIn") {
     const externalApply = isLinkedInExternalApply(button, label);
 
     if (event.type === "auxclick") {
-      if (button.tagName === "A" && externalApply &&
-        !button.closest("[role='dialog'], dialog")) captureClickedApply(button);
+      if (button.tagName === "A" && externalApply && !button.closest("[role='dialog'], dialog"))
+        captureClickedApply(button);
       return;
     }
 
@@ -526,16 +566,24 @@ if (capturePlatform === "LinkedIn") {
   }, 500);
 } else if (capturePlatform === "Kalibrr") {
   window.addEventListener("message", (event) => {
-    if (event.source !== window || event.origin !== location.origin ||
-      event.data?.type !== "applytrack:kalibrr-submitted") return;
+    if (
+      event.source !== window ||
+      event.origin !== location.origin ||
+      event.data?.type !== "applytrack:kalibrr-submitted"
+    )
+      return;
     void sendCaptureMessage({ type: "APPLYTRACK_KALIBRR_SUBMITTED", job: event.data.job });
   });
 } else if (capturePlatform === "Glints") {
-  const applyLabel = /^(?:apply(?: now| for this job)?|quick apply|easy apply|lamar(?: cepat| sekarang| pekerjaan ini)?|melamar|ajukan lamaran)$/i;
-  const success = /^(?:(?:lamaran(?:mu| kamu| anda)?|aplikasi(?:mu| kamu| anda)?)\s+(?:(?:telah|sudah|berhasil|sukses)\s+)*(?:dikirim|terkirim|diajukan)|berhasil melamar|(?:your )?application (?:has been |was )?(?:successfully )?(?:submitted|sent)|(?:you (?:have |successfully ))?successfully applied|thank(?:s| you) for applying)\b/i;
+  const applyLabel =
+    /^(?:apply(?: now| for this job)?|quick apply|easy apply|lamar(?: cepat| sekarang| pekerjaan ini)?|melamar|ajukan lamaran)$/i;
+  const success =
+    /^(?:(?:lamaran(?:mu| kamu| anda)?|aplikasi(?:mu| kamu| anda)?)\s+(?:(?:telah|sudah|berhasil|sukses)\s+)*(?:dikirim|terkirim|diajukan)|berhasil melamar|(?:your )?application (?:has been |was )?(?:successfully )?(?:submitted|sent)|(?:you (?:have |successfully ))?successfully applied|thank(?:s| you) for applying)\b/i;
   const personalizedSuccess = /^selamat,\s*lamaran (?:kamu|anda) sebagai .+? di .+? berhasil terkirim[.!]?$/iu;
-  const alreadyAppliedNotice = /^kamu sudah melamar pekerjaan ini\.?\s*silakan cek aplikasi untuk (?:memantau|pantau) statusnya\.?(?:\s*cek lamaran saya untuk melacak status lamaran kamu\.?)?$/iu;
-  const confirmationElements = 'p, [role="dialog"], [role="status"], [role="alert"], [aria-live], h1, h2, h3, h4, h5, h6';
+  const alreadyAppliedNotice =
+    /^kamu sudah melamar pekerjaan ini\.?\s*silakan cek aplikasi untuk (?:memantau|pantau) statusnya\.?(?:\s*cek lamaran saya untuk melacak status lamaran kamu\.?)?$/iu;
+  const confirmationElements =
+    'p, [role="dialog"], [role="status"], [role="alert"], [aria-live], h1, h2, h3, h4, h5, h6';
   let snapshot;
   let deadline = 0;
   let captureSent = false;
@@ -546,20 +594,29 @@ if (capturePlatform === "LinkedIn") {
   const jobRoute = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs(?:\/|$)/i;
   const recommendationRoute = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs\/recommended(?:\/|$)/i;
   const jobId = (url) => {
-    try { return new URL(url).pathname.match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]?.toLowerCase(); }
-    catch { return undefined; }
+    try {
+      return new URL(url).pathname
+        .match(/\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(?:\/|$)/i)?.[1]
+        ?.toLowerCase();
+    } catch {
+      return undefined;
+    }
   };
 
   function isSupportedFlowRoute(payload) {
-    if (!payload?.jobUrl || (!jobRoute.test(location.pathname) && !applicationsRoute.test(location.pathname))) return false;
+    if (!payload?.jobUrl || (!jobRoute.test(location.pathname) && !applicationsRoute.test(location.pathname)))
+      return false;
     if (applicationsRoute.test(location.pathname)) return true;
     if (recommendationRoute.test(location.pathname)) return Boolean(jobId(payload.jobUrl));
     const currentId = jobId(location.href);
     if (currentId) return currentId === jobId(payload.jobUrl);
     const selected = readJobPage();
     const selectedId = jobId(selected.jobUrl);
-    return selectedId ? selectedId === jobId(payload.jobUrl)
-      : Boolean(selected.jobTitle && selected.jobTitle === payload.jobTitle && selected.companyName === payload.companyName);
+    return selectedId
+      ? selectedId === jobId(payload.jobUrl)
+      : Boolean(
+          selected.jobTitle && selected.jobTitle === payload.jobTitle && selected.companyName === payload.companyName,
+        );
   }
 
   function clearFlow() {
@@ -587,13 +644,22 @@ if (capturePlatform === "LinkedIn") {
     // has already selected another job. The response observer below supplies
     // the submitted job identity for this route.
     if (recommendationRoute.test(location.pathname)) return false;
-    for (let element = node instanceof Element ? node : node.parentElement, depth = 0;
-      element && element !== document.body && depth < 4; element = element.parentElement, depth++) {
-      if (!element.getClientRects().length || element.closest("[hidden], [aria-hidden='true']") ||
-        element.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
+    for (
+      let element = node instanceof Element ? node : node.parentElement, depth = 0;
+      element && element !== document.body && depth < 4;
+      element = element.parentElement, depth++
+    ) {
+      if (
+        !element.getClientRects().length ||
+        element.closest("[hidden], [aria-hidden='true']") ||
+        element.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false
+      )
+        continue;
       const text = (element.innerText ?? "").trim().replace(/\s+/g, " ");
-      if ((text.length <= 240 && success.test(text)) || (text.length <= 500 &&
-        (personalizedSuccess.test(text) || alreadyAppliedNotice.test(text)))) {
+      if (
+        (text.length <= 240 && success.test(text)) ||
+        (text.length <= 500 && (personalizedSuccess.test(text) || alreadyAppliedNotice.test(text)))
+      ) {
         captureConfirmed();
         return true;
       }
@@ -606,52 +672,88 @@ if (capturePlatform === "LinkedIn") {
     for (const { target, addedNodes, type } of mutations) {
       for (const node of addedNodes) {
         if (inspectConfirmation(node)) return;
-        if (node instanceof Element && [...node.querySelectorAll(confirmationElements)].some(inspectConfirmation)) return;
+        if (node instanceof Element && [...node.querySelectorAll(confirmationElements)].some(inspectConfirmation))
+          return;
       }
-      if (type !== "childList" && (inspectConfirmation(target) ||
-        (type === "attributes" && [...target.querySelectorAll(confirmationElements)].some(inspectConfirmation)))) return;
+      if (
+        type !== "childList" &&
+        (inspectConfirmation(target) ||
+          (type === "attributes" && [...target.querySelectorAll(confirmationElements)].some(inspectConfirmation)))
+      )
+        return;
     }
   });
   observer.observe(document.body, {
-    subtree: true, childList: true, characterData: true, attributes: true,
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
     attributeFilter: ["hidden", "aria-hidden", "class", "style"],
   });
 
   window.addEventListener("message", (event) => {
-    if (event.source !== window || event.origin !== location.origin ||
-      !recommendationRoute.test(location.pathname) || event.data?.type !== "applytrack:glints-submitted" ||
-      typeof event.data.jobId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(event.data.jobId) ||
-      typeof event.data.applicationId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(event.data.applicationId) ||
-      typeof event.data.appliedAt !== "string" || !Number.isFinite(Date.parse(event.data.appliedAt))) return;
+    if (
+      event.source !== window ||
+      event.origin !== location.origin ||
+      !recommendationRoute.test(location.pathname) ||
+      event.data?.type !== "applytrack:glints-submitted" ||
+      typeof event.data.jobId !== "string" ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(event.data.jobId) ||
+      typeof event.data.applicationId !== "string" ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(event.data.applicationId) ||
+      typeof event.data.appliedAt !== "string" ||
+      !Number.isFinite(Date.parse(event.data.appliedAt))
+    )
+      return;
     void sendCaptureMessage({
-      type: "APPLYTRACK_GLINTS_SUBMITTED", jobId: event.data.jobId.toLowerCase(),
-      applicationId: event.data.applicationId.toLowerCase(), appliedAt: event.data.appliedAt,
+      type: "APPLYTRACK_GLINTS_SUBMITTED",
+      jobId: event.data.jobId.toLowerCase(),
+      applicationId: event.data.applicationId.toLowerCase(),
+      appliedAt: event.data.appliedAt,
     });
   });
 
   function readGlintsSuccess(node) {
-    if (!recommendationRoute.test(location.pathname) || !node.getClientRects().length ||
+    if (
+      !recommendationRoute.test(location.pathname) ||
+      !node.getClientRects().length ||
       node.closest("[hidden], [aria-hidden='true']") ||
-      node.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) return;
+      node.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false
+    )
+      return;
     const text = (node.innerText ?? "").trim().replace(/\s+/g, " ");
     if (!/^selamat,\s*lamaran (?:kamu|anda) sebagai .+ berhasil terkirim[.!]?$/iu.test(text)) return;
-    const names = [...node.querySelectorAll("strong, b")].map((part) => part.innerText.trim().replace(/\s+/g, " ")).filter(Boolean);
+    const names = [...node.querySelectorAll("strong, b")]
+      .map((part) => part.innerText.trim().replace(/\s+/g, " "))
+      .filter(Boolean);
     if (names.length < 2) return;
     const [jobTitle, companyName] = names.slice(0, 2);
     const pronoun = text.match(/^selamat,\s*lamaran (kamu|anda) sebagai /iu)?.[1] ?? "kamu";
     const expected = `Selamat, lamaran ${pronoun} sebagai ${jobTitle} di ${companyName} berhasil terkirim.`;
-    if (normalizeConfirmation(text) !== normalizeConfirmation(expected) &&
-      normalizeConfirmation(text) !== normalizeConfirmation(expected.slice(0, -1))) return;
+    if (
+      normalizeConfirmation(text) !== normalizeConfirmation(expected) &&
+      normalizeConfirmation(text) !== normalizeConfirmation(expected.slice(0, -1))
+    )
+      return;
     const key = normalizeConfirmation(jobTitle + "|" + companyName);
     if (seenGlintsConfirmations.has(key)) return;
     seenGlintsConfirmations.add(key);
-    void sendCaptureMessage({ type: "APPLYTRACK_GLINTS_MODAL_CONFIRM", jobTitle, companyName, observedAt: new Date().toISOString() });
+    void sendCaptureMessage({
+      type: "APPLYTRACK_GLINTS_MODAL_CONFIRM",
+      jobTitle,
+      companyName,
+      observedAt: new Date().toISOString(),
+    });
   }
 
   const seenGlintsConfirmations = new Set();
 
   function normalizeConfirmation(value) {
-    return value.trim().replace(/\s+/g, " ").toLowerCase().replace(/[.!?]+$/, "");
+    return value
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLowerCase()
+      .replace(/[.!?]+$/, "");
   }
 
   const modalObserver = new MutationObserver((mutations) => {
@@ -659,10 +761,16 @@ if (capturePlatform === "LinkedIn") {
       for (const node of [...addedNodes, target]) {
         const element = node instanceof Element ? node : node.parentElement;
         if (!element) continue;
-        const roots = [element, ...element.querySelectorAll("strong, b, p, [role='dialog'], [role='alert'], [role='status']")];
+        const roots = [
+          element,
+          ...element.querySelectorAll("strong, b, p, [role='dialog'], [role='alert'], [role='status']"),
+        ];
         for (const root of roots) {
-          for (let candidate = root, depth = 0; candidate && candidate !== document.body && depth < 5;
-            candidate = candidate.parentElement, depth++) {
+          for (
+            let candidate = root, depth = 0;
+            candidate && candidate !== document.body && depth < 5;
+            candidate = candidate.parentElement, depth++
+          ) {
             const text = (candidate.innerText ?? "").trim().replace(/\s+/g, " ");
             if (/^selamat,\s*lamaran (?:kamu|anda) sebagai /iu.test(text) && /berhasil terkirim[.!]?$/iu.test(text)) {
               readGlintsSuccess(candidate);
@@ -673,25 +781,40 @@ if (capturePlatform === "LinkedIn") {
       }
     }
   });
-  modalObserver.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "aria-hidden", "class", "style"] });
+  modalObserver.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["hidden", "aria-hidden", "class", "style"],
+  });
 
-  document.addEventListener("click", (event) => {
-    if (!event.isTrusted || !(event.target instanceof Element)) return;
-    const control = event.target.closest("button, a, [role='button'], input[type='submit']");
-    if (!control || ![control.innerText, control.getAttribute("aria-label"), control.value]
-      .some((label) => applyLabel.test(label?.trim().replace(/\s+/g, " ") ?? ""))) return;
-    if (control instanceof HTMLAnchorElement && control.origin !== location.origin) return;
-    const job = jobId(location.href) ? scrapePage() : readJobPage();
-    if (!job.jobTitle || !job.companyName || !jobId(job.jobUrl)) return;
-    snapshot = job;
-    deadline = Date.now() + FLOW_TIMEOUT_MS;
-    captureSent = false;
-    localSnapshot = true;
-    void flowMessage("APPLYTRACK_FLOW_WRITE", { ...snapshot, handoff: true, expiresAt: deadline });
-    setTimeout(() => {
-      if (snapshot && Date.now() >= deadline) clearFlow();
-    }, FLOW_TIMEOUT_MS + 50);
-  }, true);
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!event.isTrusted || !(event.target instanceof Element)) return;
+      const control = event.target.closest("button, a, [role='button'], input[type='submit']");
+      if (
+        !control ||
+        ![control.innerText, control.getAttribute("aria-label"), control.value].some((label) =>
+          applyLabel.test(label?.trim().replace(/\s+/g, " ") ?? ""),
+        )
+      )
+        return;
+      if (control instanceof HTMLAnchorElement && control.origin !== location.origin) return;
+      const job = jobId(location.href) ? scrapePage() : readJobPage();
+      if (!job.jobTitle || !job.companyName || !jobId(job.jobUrl)) return;
+      snapshot = job;
+      deadline = Date.now() + FLOW_TIMEOUT_MS;
+      captureSent = false;
+      localSnapshot = true;
+      void flowMessage("APPLYTRACK_FLOW_WRITE", { ...snapshot, handoff: true, expiresAt: deadline });
+      setTimeout(() => {
+        if (snapshot && Date.now() >= deadline) clearFlow();
+      }, FLOW_TIMEOUT_MS + 50);
+    },
+    true,
+  );
 
   if (jobRoute.test(location.pathname) || applicationsRoute.test(location.pathname)) {
     void flowMessage("APPLYTRACK_FLOW_READ").then((result) => {
@@ -711,9 +834,12 @@ if (capturePlatform === "LinkedIn") {
       for (const node of document.querySelectorAll(confirmationElements)) {
         if (inspectConfirmation(node)) break;
       }
-      setTimeout(() => {
-        if (snapshot && Date.now() >= deadline) clearFlow();
-      }, Math.max(0, deadline - Date.now()) + 50);
+      setTimeout(
+        () => {
+          if (snapshot && Date.now() >= deadline) clearFlow();
+        },
+        Math.max(0, deadline - Date.now()) + 50,
+      );
     });
   }
 }

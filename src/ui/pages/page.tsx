@@ -1,18 +1,6 @@
 import Link from "@/ui/navigation";
-import {
-  ArrowUpRight,
-  BriefcaseBusiness,
-  CalendarClock,
-  ExternalLink,
-  Percent,
-  RefreshCw,
-  Trophy,
-} from "lucide-react";
-import {
-  getApplicationsPerMonth,
-  getMetrics,
-  getPlatformPerformance,
-} from "@/analytics/metrics";
+import { ArrowUpRight, BriefcaseBusiness, CalendarClock, ExternalLink, Percent, RefreshCw, Trophy } from "lucide-react";
+import { getApplicationsPerMonth, getMetrics, getPlatformPerformance } from "@/analytics/metrics";
 import { listApplications } from "@/ui/data";
 import { listReminders } from "@/ui/data";
 import { EmptyState, PageHeader, StatCard } from "@/ui/components/ui/primitives";
@@ -23,7 +11,6 @@ import { ApplicationsChart } from "@/ui/components/charts/applications-chart";
 import { PlatformChart } from "@/ui/components/charts/platform-chart";
 
 export default async function DashboardPage() {
-
   const [metrics, monthly, platforms, recent, reminders] = await Promise.all([
     getMetrics(),
     getApplicationsPerMonth(6),
@@ -107,12 +94,8 @@ export default async function DashboardPage() {
         <section className="card p-5">
           <div className="mb-4 flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-                Applications per month
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Last 6 months · Submitted vs Interviews
-              </p>
+              <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Applications per month</h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">Last 6 months · Submitted vs Interviews</p>
             </div>
             <Link
               href="/analytics"
@@ -127,12 +110,8 @@ export default async function DashboardPage() {
         <section className="card p-5">
           <div className="mb-4 flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-                Platform performance
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Interview conversion rate by job board
-              </p>
+              <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Platform performance</h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">Interview conversion rate by job board</p>
             </div>
             <Link
               href="/analytics"
@@ -161,12 +140,8 @@ export default async function DashboardPage() {
       <section className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-white/10">
           <div>
-            <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">
-              Recent applications
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Your latest submitted and captured roles
-            </p>
+            <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Recent applications</h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">Your latest submitted and captured roles</p>
           </div>
           <Link
             href="/applications"
@@ -202,10 +177,7 @@ export default async function DashboardPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
                 {recent.items.map((app) => (
-                  <tr
-                    key={app.id}
-                    className="group transition hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
-                  >
+                  <tr key={app.id} className="group transition hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
                     <td className="px-5 py-3">
                       <Link href={`/applications/${app.id}`} className="block min-w-0">
                         <p className="truncate font-semibold text-[#1C1C1C] group-hover:text-indigo-600 dark:text-zinc-100 dark:group-hover:text-indigo-400">
@@ -221,9 +193,7 @@ export default async function DashboardPage() {
                         </p>
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-xs font-medium text-slate-600 dark:text-zinc-300">
-                      {app.platform}
-                    </td>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-600 dark:text-zinc-300">{app.platform}</td>
                     <td className="hidden px-4 py-3 text-xs text-slate-500 tabular-nums sm:table-cell dark:text-zinc-400">
                       {formatAppliedDate(app)}
                     </td>
@@ -249,9 +219,7 @@ export default async function DashboardPage() {
                           <ExternalLink className="h-4 w-4" />
                         </a>
                       ) : (
-                        <span className="text-xs text-slate-300 dark:text-zinc-600">
-                          —
-                        </span>
+                        <span className="text-xs text-slate-300 dark:text-zinc-600">—</span>
                       )}
                     </td>
                   </tr>

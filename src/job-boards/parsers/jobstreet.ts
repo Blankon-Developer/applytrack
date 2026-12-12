@@ -12,11 +12,7 @@
  * standalone.
  */
 
-import {
-  mapPlatformStatus,
-  type PlatformApplicationCandidate,
-  type PlatformStatusEvent,
-} from "./platform.ts";
+import { mapPlatformStatus, type PlatformApplicationCandidate, type PlatformStatusEvent } from "./platform.ts";
 
 /* --------------------------------------------------------------- raw types */
 
@@ -88,9 +84,7 @@ function parseSeekDateTime(dt?: RawSeekDateTime | null): Date | undefined {
  * salary are tolerated; a job id plus either `appliedAt` or events is
  * mandatory.
  */
-export function normalizeAppliedJobNode(
-  node: RawAppliedJobNode,
-): PlatformApplicationCandidate | undefined {
+export function normalizeAppliedJobNode(node: RawAppliedJobNode): PlatformApplicationCandidate | undefined {
   const jobId = typeof node.job?.id === "string" && node.job.id.trim() ? node.job.id.trim() : null;
   if (!jobId || !/^\d+$/.test(jobId)) return undefined;
 
@@ -104,8 +98,7 @@ export function normalizeAppliedJobNode(
     .filter((e): e is PlatformStatusEvent => e !== null)
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 
-  const appliedAt =
-    parseSeekDateTime(node.appliedAt) ?? events[0]?.at ?? undefined;
+  const appliedAt = parseSeekDateTime(node.appliedAt) ?? events[0]?.at ?? undefined;
   if (!appliedAt) return undefined;
 
   const externalId =
@@ -141,10 +134,7 @@ function cleanText(value: unknown): string | undefined {
  * Duplicated nodes (same externalId) merge: the view with the richer
  * (more recent / longer) timeline wins.
  */
-export function absorbAppliedJobsResponse(
-  json: unknown,
-  into: Map<string, PlatformApplicationCandidate>,
-): void {
+export function absorbAppliedJobsResponse(json: unknown, into: Map<string, PlatformApplicationCandidate>): void {
   const edges = (json as { data?: { viewer?: { appliedJobs?: { edges?: Array<{ node?: RawAppliedJobNode }> } } } })
     ?.data?.viewer?.appliedJobs?.edges;
   if (!Array.isArray(edges)) return;
@@ -155,10 +145,7 @@ export function absorbAppliedJobsResponse(
     const next = normalizeAppliedJobNode(node);
     if (!next) continue;
     const prev = into.get(next.externalId);
-    into.set(
-      next.externalId,
-      prev ? mergeAppliedJob(prev, next) : next,
-    );
+    into.set(next.externalId, prev ? mergeAppliedJob(prev, next) : next);
   }
 }
 
@@ -210,8 +197,6 @@ export function extractJobStreetCandidates(har: unknown): {
     absorbAppliedJobsResponse(json, byId);
   }
 
-  const candidates = [...byId.values()].sort(
-    (a, b) => b.appliedAt.getTime() - a.appliedAt.getTime(),
-  );
+  const candidates = [...byId.values()].sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime());
   return { candidates };
 }
