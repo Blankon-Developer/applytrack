@@ -1,6 +1,6 @@
 // Reading Glints application history through the Glints API, with the user's signed-in session.
 import { aggregateGlintsPayloads } from "../parsers/index.ts";
-import { timelineRows } from "./timeline-rows.mjs";
+import { timelineRows } from "./timeline-rows.ts";
 
 const GLINTS_ORIGIN = "https://glints.com";
 

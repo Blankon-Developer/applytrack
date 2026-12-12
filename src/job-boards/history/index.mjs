@@ -3,8 +3,8 @@
 //   rows(payload)       turns what was read into rows for applyPlatformRows
 import { platformForUrl } from "../platforms.ts";
 import { glintsRows, readGlintsHistory } from "./glints.mjs";
-import { indeedRows, readIndeedHistory } from "./indeed.mjs";
-import { jobStreetRows, readJobStreetHistory } from "./jobstreet.mjs";
+import { indeedRows, readIndeedHistory } from "./indeed.ts";
+import { jobStreetRows, readJobStreetHistory } from "./jobstreet.ts";
 import { kalibrrRows, readKalibrrHistory } from "./kalibrr.mjs";
 import { linkedInRows, readLinkedInHistory } from "./linkedin.mjs";
 

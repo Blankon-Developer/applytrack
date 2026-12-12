@@ -1,7 +1,7 @@
 // Reading Kalibrr application history from a signed-in Kalibrr tab.
 import { mapPlatformStatus } from "../parsers/index.ts";
 import { date, text } from "../row-values.ts";
-import { scriptResult } from "./page-script.mjs";
+import { scriptResult } from "./page-script.ts";
 
 // Reads the applications list in the tab, with posting details.
 export async function readKalibrrHistory(tab) {
