@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applyPlatformRows } from "../src/job-boards/platform-sync.mjs";
 import { emptyData, saveApplication, validateData } from "../src/applications/model.ts";
 import { platformForUrl } from "../src/job-boards/platforms.ts";
-import { readBoardHistory } from "../src/job-boards/history/index.mjs";
+import { readBoardHistory } from "../src/job-boards/history/index.ts";
 import { loadIndeedPostingDetails } from "../src/job-boards/history/indeed-posting.mjs";
 import { readKalibrrApplications } from "../src/job-boards/history/kalibrr.ts";
 import { aggregateGlintsPayloads } from "../src/job-boards/parsers/glints-client.ts";
@@ -211,7 +211,7 @@ test("JobStreet capture merges with an applied-jobs timeline", () => {
 });
 
 test("JobStreet sync fills missing details from matching postings and keeps unavailable salaries empty", async () => {
-  const { enrichJobStreetRows } = await import("../src/job-boards/history/jobstreet-posting.mjs");
+  const { enrichJobStreetRows } = await import("../src/job-boards/history/jobstreet-posting.ts");
   const data = emptyData();
   const rows = ["123", "456", "789"].map((id) => ({
     isExternal: false,

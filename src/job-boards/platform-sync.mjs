@@ -1,7 +1,7 @@
 ﻿import { findDuplicate, statuses } from "../applications/model.ts";
 import { platformForUrl, postingId } from "./platforms.ts";
 import { date, text } from "./row-values.ts";
-import { boardHistories } from "./history/index.mjs";
+import { boardHistories } from "./history/index.ts";
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);
 const terminal = new Set(["OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
