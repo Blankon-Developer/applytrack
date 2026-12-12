@@ -1,27 +1,17 @@
-﻿import type { Application, ApplicationRecord, ApplicationSortField, SortDirection } from "../applications/types.ts";
+﻿import type {
+  Application,
+  ApplicationRecord,
+  ApplicationSortField,
+  ReminderRecord,
+  SortDirection,
+  VaultData,
+} from "../applications/types.ts";
 import { progressPercent, type ApplicationStatus, type AutoStatusTarget } from "../applications/status.ts";
-import type { InsightReport } from "../analytics/insight-rules.ts";
 import { boards } from "../job-boards/platforms.mjs";
 
 export type { ApplicationSortField, SortDirection } from "../applications/types.ts";
 
-type ReminderStatus = "PENDING" | "DONE" | "DISMISSED";
-type ReminderRecord = {
-  id: string;
-  applicationId: string;
-  type: string;
-  message: string;
-  dueAt: string;
-  done: boolean;
-  status?: ReminderStatus;
-};
-
-type VaultData = {
-  applications: ApplicationRecord[];
-  reminders: ReminderRecord[];
-  latestReport?: InsightReport & { createdAt: string };
-};
-
+type ReminderStatus = NonNullable<ReminderRecord["status"]>;
 type Reply<T> = { ok: true; value: T } | { ok: false; error?: string };
 
 export async function request<T>(action: string, input?: unknown): Promise<T> {

@@ -1,4 +1,4 @@
-﻿import { saveReminder, statuses } from "../applications/model.mjs";
+﻿import { saveReminder, statuses } from "../applications/model.ts";
 
 const eligible = ["APPLIED", "HR_SCREENING", "INTERVIEW", "TECHNICAL_TEST", "USER_INTERVIEW"];
 const targets = ["NO_INFO", "REJECTED", "WITHDRAWN"];

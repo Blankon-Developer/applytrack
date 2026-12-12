@@ -3,7 +3,7 @@ import { PageHeader } from "@/ui/components/ui/primitives";
 import { useToast } from "@/ui/components/ui/toaster";
 import { readBackupFile } from "../vault/backup-file.ts";
 import { normalizeCode, recoveryCode } from "../vault/crypto.ts";
-import { lockDurations } from "../applications/model.mjs";
+import { lockDurations } from "../applications/model.ts";
 import { boards } from "../job-boards/platforms.mjs";
 import { readData, request } from "./data.ts";
 

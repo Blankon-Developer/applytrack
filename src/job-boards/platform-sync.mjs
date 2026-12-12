@@ -1,4 +1,4 @@
-﻿import { findDuplicate, statuses } from "../applications/model.mjs";
+﻿import { findDuplicate, statuses } from "../applications/model.ts";
 import { platformForUrl, postingId } from "./platforms.mjs";
 import { date, text } from "./row-values.ts";
 import { boardHistories } from "./history/index.mjs";

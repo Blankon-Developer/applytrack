@@ -22,7 +22,7 @@ import {
   statuses,
   validateData,
   validateReport,
-} from "../applications/model.mjs";
+} from "../applications/model.ts";
 import { applyRule, rule, scanReminders, setRule } from "../reminders/reminder-rules.mjs";
 import { boards, hasAccess } from "../job-boards/platforms.mjs";
 import {
