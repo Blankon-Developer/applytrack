@@ -13,7 +13,7 @@ import {
   requirePassphrase,
   requireVaultPassword,
   unprotect,
-} from "../src/vault/crypto.mjs";
+} from "../src/vault/crypto.ts";
 import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.ts";
 import { throttleMessage, unlockDelay } from "../src/vault/throttle.ts";
 import { argon2id } from "hash-wasm";

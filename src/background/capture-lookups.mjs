@@ -1,7 +1,7 @@
 // Details that a capture could not read from the page, looked up after the capture has been saved.
 // The lookups run outside the vault queue because they wait on the network; the update is applied
 // only if nothing changed meanwhile.
-import { readVault } from "../vault/storage.mjs";
+import { readVault } from "../vault/storage.ts";
 import { fetchKalibrrPostingLocation } from "../job-boards/history/kalibrr.mjs";
 import { loadIndeedCaptureDetails } from "../job-boards/history/indeed-posting.mjs";
 import { loadJobStreetPostingDetails } from "../job-boards/history/jobstreet-posting.mjs";

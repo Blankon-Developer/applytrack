@@ -1,7 +1,7 @@
 // The unlocked vault: its session key, auto-lock timer, unlock attempts, and reading and saving its data.
 // The decrypted key lives only in chrome.storage.session, which Chrome keeps in memory.
-import { decryptVault, encryptVault, OutdatedFormatError, unprotect } from "../vault/crypto.mjs";
-import { writeVault } from "../vault/storage.mjs";
+import { decryptVault, encryptVault, OutdatedFormatError, unprotect } from "../vault/crypto.ts";
+import { writeVault } from "../vault/storage.ts";
 import { throttleMessage, unlockDelay } from "../vault/throttle.ts";
 import { FLOW_PREFIX } from "./apply-flow.mjs";
 

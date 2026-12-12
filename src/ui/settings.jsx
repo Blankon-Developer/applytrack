@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/ui/components/ui/primitives";
 import { useToast } from "@/ui/components/ui/toaster";
-import { readBackupFile } from "../vault/backup-file.mjs";
-import { normalizeCode, recoveryCode } from "../vault/crypto.mjs";
+import { readBackupFile } from "../vault/backup-file.ts";
+import { normalizeCode, recoveryCode } from "../vault/crypto.ts";
 import { lockDurations } from "../applications/model.mjs";
 import { boards } from "../job-boards/platforms.mjs";
 import { readData, request } from "./data.ts";

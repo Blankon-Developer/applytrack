@@ -1,6 +1,6 @@
 // Desktop notifications for follow-up reminders that are due.
-import { decryptVault } from "../vault/crypto.mjs";
-import { readVault } from "../vault/storage.mjs";
+import { decryptVault } from "../vault/crypto.ts";
+import { readVault } from "../vault/storage.ts";
 import { serialize, sessionKey } from "./vault-session.mjs";
 
 export const REMINDER_ALARM = "check-reminders";

@@ -1,5 +1,5 @@
-import { recoveryCode } from "../vault/crypto.mjs";
-import { readBackupFile } from "../vault/backup-file.mjs";
+import { recoveryCode } from "../vault/crypto.ts";
+import { readBackupFile } from "../vault/backup-file.ts";
 
 const root = document.querySelector("#app");
 const params = new URLSearchParams(location.search);

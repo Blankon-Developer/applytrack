@@ -5,8 +5,8 @@
 //   1. look up details on the network, outside the vault queue (Glints submissions);
 //   2. update the vault inside the queue, if the board has access and the vault is unlocked;
 //   3. look up details the capture could not read, again outside the queue.
-import { encryptVault } from "../vault/crypto.mjs";
-import { readVault } from "../vault/storage.mjs";
+import { encryptVault } from "../vault/crypto.ts";
+import { readVault } from "../vault/storage.ts";
 import { hasAccess, postingId } from "../job-boards/platforms.mjs";
 import { activeSession, INDEED_DETAILS, openData, saveData, serialize } from "./vault-session.mjs";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";

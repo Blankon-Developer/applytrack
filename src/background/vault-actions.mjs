@@ -10,8 +10,8 @@ import {
   openBackup,
   protect,
   requireVaultPassword,
-} from "../vault/crypto.mjs";
-import { deleteVault, readVault, writeVault } from "../vault/storage.mjs";
+} from "../vault/crypto.ts";
+import { deleteVault, readVault, writeVault } from "../vault/storage.ts";
 import {
   emptyData,
   importExcelApplications,
