@@ -2,6 +2,18 @@
 
 This file records user-facing changes to ApplyTrack Local. Ready-to-install ZIP packages are available on [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases).
 
+## Unreleased
+
+### Security
+
+- Your password, recovery code, and backup passphrase now protect your data with Argon2id, which uses 64 MiB of memory per attempt. This makes guessing a password from a copied vault or backup file much more expensive than the previous PBKDF2 setting.
+- Encrypted keys now authenticate their format version and key derivation settings.
+- After five wrong passwords or recovery codes in a row, ApplyTrack waits before accepting another attempt, starting at 2 seconds and doubling up to 5 minutes.
+
+### Breaking
+
+- Vaults and encrypted backups created by earlier versions cannot be opened. Choose **Forgot password? → Start over with an empty vault**, then set up ApplyTrack again.
+
 ## [1.3.5.3](https://github.com/Az-Rof/applytrack-extension/releases/tag/v1.3.5.3)
 
 ### Fixed
