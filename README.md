@@ -96,7 +96,7 @@ Record user-facing changes under the new version in [CHANGELOG.md](CHANGELOG.md)
 
 Use a Chromium build that supports loading unpacked extensions from the command line. Add `--upgrade-from="<older-extension-folder>"` to the Chromium test to seed a temporary browser profile with the older package and verify that the new package can open its vault.
 
-Chrome entry points and assets live under `src/`. The service worker coordinates the vault and job board integrations. The popup, dashboard, and setup pages live under `src/ui/`. The build bundles the service worker, the pages and the main content scripts, copies the other Chrome assets, and uses the version in `src/manifest.json` and `package.json`. To support another job board, follow [Adding a job board](docs/adding-a-job-board.md).
+Chrome entry points and assets live under `src/`. The service worker coordinates the vault and job board integrations. The popup, dashboard, and setup pages live under `src/ui/`. The build bundles the service worker, the pages and the main content scripts, copies the other Chrome assets, and uses the version in `src/manifest.json` and `package.json`. For how the pieces fit together, see [Architecture](docs/architecture.md). To support another job board, follow [Adding a job board](docs/adding-a-job-board.md).
 
 [Privacy policy](PRIVACY-LOCAL.md)
 
