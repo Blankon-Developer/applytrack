@@ -1,4 +1,4 @@
-import { ARGON2ID, checkKdf, deriveAesKey } from "./kdf.mjs";
+import { ARGON2ID, checkKdf, deriveAesKey } from "./kdf.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

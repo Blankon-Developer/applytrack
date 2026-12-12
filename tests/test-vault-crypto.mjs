@@ -14,8 +14,8 @@ import {
   requireVaultPassword,
   unprotect,
 } from "../src/vault/crypto.mjs";
-import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.mjs";
-import { throttleMessage, unlockDelay } from "../src/vault/throttle.mjs";
+import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.ts";
+import { throttleMessage, unlockDelay } from "../src/vault/throttle.ts";
 import { argon2id } from "hash-wasm";
 
 const PURPOSE = "applytrack-password-v1";

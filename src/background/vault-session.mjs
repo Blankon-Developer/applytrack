@@ -2,7 +2,7 @@
 // The decrypted key lives only in chrome.storage.session, which Chrome keeps in memory.
 import { decryptVault, encryptVault, OutdatedFormatError, unprotect } from "../vault/crypto.mjs";
 import { writeVault } from "../vault/storage.mjs";
-import { throttleMessage, unlockDelay } from "../vault/throttle.mjs";
+import { throttleMessage, unlockDelay } from "../vault/throttle.ts";
 import { FLOW_PREFIX } from "./apply-flow.mjs";
 
 const SESSION = "vaultSession";
