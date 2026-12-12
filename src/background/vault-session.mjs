@@ -3,6 +3,7 @@
 import { decryptVault, encryptVault, OutdatedFormatError, unprotect } from "../vault/crypto.mjs";
 import { writeVault } from "../vault/storage.mjs";
 import { throttleMessage, unlockDelay } from "../vault/throttle.mjs";
+import { FLOW_PREFIX } from "./apply-flow.mjs";
 
 const SESSION = "vaultSession";
 export const UNLOCK_THROTTLE = "unlockThrottle";
@@ -27,7 +28,7 @@ export function stateChanged(kind) {
 
 // Forgets the key and everything else that must not outlive the unlocked session.
 export async function lock() {
-  const transient = Object.keys(await chrome.storage.session.get(null)).filter((key) => key.startsWith("apply-flow:"));
+  const transient = Object.keys(await chrome.storage.session.get(null)).filter((key) => key.startsWith(FLOW_PREFIX));
   await chrome.storage.session.remove([SESSION, "indeedDetails", ...transient]);
   await chrome.alarms.clear(LOCK_ALARM);
   stateChanged("lock");

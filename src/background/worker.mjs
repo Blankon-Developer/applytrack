@@ -28,6 +28,7 @@ import {
 import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 import { loadGlintsModalDetails, loadGlintsSubmissionDetails, readGlintsCaptureDetails } from "./glints-capture.mjs";
+import { forgetFlow, readFlow, writeFlow } from "./apply-flow.mjs";
 import { forgetRevokedSyncs, pendingSyncKeys, retryActiveBoard, retryBoardSync, syncBoard } from "./board-sync.mjs";
 import {
   emptyData,
@@ -192,66 +193,9 @@ async function platformMessage(message, sender, platform) {
     const summary = await savePlatformRows(record, key, data, platform, details, "capture");
     return { ok: true, summary };
   }
-  if (type === "APPLYTRACK_FLOW_WRITE" || type === "APPLYTRACK_FLOW_READ") {
-    const flowKey = "apply-flow:" + sender.tab.id;
-    if (type === "APPLYTRACK_FLOW_READ") {
-      const entry = (await chrome.storage.session.get(flowKey))[flowKey];
-      const usable = (candidate) =>
-        candidate?.sessionId === current.id && candidate.platform === platform && candidate.expiresAt > Date.now();
-      const pathname = new URL(sender.url).pathname;
-      const formJob =
-        platform === "JobStreet"
-          ? pathname.match(/^\/(?:id\/)?job\/(\d{1,24})\/apply(?:\/|$)/)?.[1]
-          : platform === "Glints" && /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs\//i.test(pathname)
-            ? postingId(platform, sender.url)
-            : undefined;
-      if (usable(entry)) {
-        const payload = await decryptVault(key, entry.payload);
-        if (!formJob || postingId(platform, payload.jobUrl) === formJob) return { ok: true, payload };
-      }
-      if (!formJob) return { skipped: true };
-      const openerId = sender.tab.openerTabId;
-      const openerKey = Number.isInteger(openerId) ? "apply-flow:" + openerId : undefined;
-      const entries = await chrome.storage.session.get(openerKey ?? null);
-      const matches = [];
-      for (const [source, candidate] of Object.entries(entries)) {
-        if (source === flowKey || !source.startsWith("apply-flow:") || !usable(candidate) || !candidate.handoff)
-          continue;
-        const payload = await decryptVault(key, candidate.payload);
-        if (postingId(platform, payload.jobUrl) === formJob) matches.push({ source, candidate, payload });
-        if (matches.length > 1) return { skipped: true };
-      }
-      if (!matches.length) return { skipped: true };
-      const [{ source, candidate, payload }] = matches;
-      await chrome.storage.session.set({ [flowKey]: { ...candidate, handoff: false } });
-      await chrome.storage.session.remove(source);
-      return { ok: true, payload };
-    }
-    if (!message.payload) {
-      await chrome.storage.session.remove(flowKey);
-      return { ok: true };
-    }
-    const payload = message.payload;
-    if (
-      !postingId(platform, payload.jobUrl) ||
-      !Number.isFinite(payload.expiresAt) ||
-      payload.expiresAt <= Date.now() ||
-      payload.expiresAt > Date.now() + 2 * 60 * 60_000 ||
-      JSON.stringify(payload).length > 5000
-    )
-      return { skipped: true };
-    await chrome.storage.session.set({
-      [flowKey]: {
-        sessionId: current.id,
-        platform,
-        expiresAt: payload.expiresAt,
-        ...((platform === "JobStreet" || platform === "Glints") && payload.handoff === true && !payload.attempted
-          ? { handoff: true }
-          : {}),
-        payload: await encryptVault(key, payload),
-      },
-    });
-    return { ok: true };
+  if (type === "APPLYTRACK_FLOW_READ") return readFlow({ key, sessionId: current.id, platform, sender });
+  if (type === "APPLYTRACK_FLOW_WRITE") {
+    return writeFlow({ key, sessionId: current.id, platform, sender, payload: message.payload });
   }
 
   let rows;
@@ -541,7 +485,7 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
     .then(retryBoardSync)
     .catch(() => {});
 });
-chrome.tabs.onRemoved.addListener((tabId) => void chrome.storage.session.remove("apply-flow:" + tabId));
+chrome.tabs.onRemoved.addListener((tabId) => void forgetFlow(tabId));
 chrome.alarms.onAlarm.addListener(({ name }) => {
   if (name === LOCK_ALARM) void serialize(sessionKey).catch(() => {});
   if (name === REMINDER_ALARM) refreshReminders();
