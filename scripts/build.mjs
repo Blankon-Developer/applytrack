@@ -75,7 +75,7 @@ try {
     build({
       ...bundleOptions,
       // The output keeps the name worker.mjs, which installed copies and the manifest use.
-      entryPoints: { worker: "src/background/worker.ts", "ui/interface": "src/ui/interface.mjs" },
+      entryPoints: { worker: "src/background/worker.ts", "ui/interface": "src/ui/interface.ts" },
       outdir: staging,
       outExtension: { ".js": ".mjs" },
       legalComments: "inline",
