@@ -12,7 +12,7 @@ export async function loadWorker() {
     harness = createFakeChrome();
     globalThis.chrome = harness.chrome;
     globalThis.indexedDB = fakeIndexedDB;
-    await import("../../src/worker.mjs");
+    await import("../../src/background/worker.ts");
   }
   return harness;
 }
