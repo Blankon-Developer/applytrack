@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import DashboardPage from "./pages/page.tsx";
 import ApplicationsPage from "./pages/applications/page.tsx";
@@ -19,7 +20,7 @@ import { LocalSettings } from "./settings.jsx";
 
 if (localStorage.getItem("applytrack-theme") === "dark") document.documentElement.classList.add("dark");
 
-async function resolvePage(route) {
+async function resolvePage(route: string): Promise<ReactNode> {
   const url = new URL(route, location.href);
   const searchParams = Promise.resolve(Object.fromEntries(url.searchParams));
   switch (url.pathname) {
@@ -48,18 +49,18 @@ async function resolvePage(route) {
   }
 }
 
-function returnToVault(route) {
+function returnToVault(route: string) {
   location.replace("vault.html?next=" + encodeURIComponent(route));
 }
 
 function Dashboard() {
   const { route, revision } = useRoute();
   const [unlocked, setUnlocked] = useState(false);
-  const [page, setPage] = useState(null);
-  const [error, setError] = useState(null);
+  const [page, setPage] = useState<ReactNode>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const listener = (message) => {
+    const listener = (message: { type?: unknown; kind?: unknown } | undefined) => {
       if (message?.type !== "vault-changed") return;
       if (message.kind === "lock") {
         setUnlocked(false);
@@ -77,7 +78,7 @@ function Dashboard() {
     let current = true;
     async function load() {
       try {
-        const state = await request("status");
+        const state = await request<{ configured: boolean; unlocked: boolean }>("status");
         if (!current) return;
         if (!state.unlocked) {
           returnToVault(route);
@@ -89,8 +90,9 @@ function Dashboard() {
           setUnlocked(true);
           setError(null);
         }
-      } catch (failure) {
+      } catch (caught) {
         if (!current) return;
+        const failure = caught as Error;
         if (failure.message === "APPLYTRACK_NOT_FOUND") {
           setUnlocked(true);
           setPage(<NotFound />);
@@ -141,7 +143,7 @@ function Dashboard() {
   return <AppShell dataRevision={revision}>{page}</AppShell>;
 }
 
-createRoot(document.getElementById("dashboard")).render(
+createRoot(document.getElementById("dashboard") as HTMLElement).render(
   <ThemeProvider>
     <ToastProvider>
       <Dashboard />

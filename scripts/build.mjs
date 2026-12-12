@@ -60,7 +60,7 @@ try {
     build({
       ...bundleOptions,
       entryPoints: {
-        dashboard: "src/ui/dashboard.jsx",
+        dashboard: "src/ui/dashboard.tsx",
         popup: "src/ui/popup.mjs",
         "capture-panel": "src/ui/capture-panel.mjs",
       },
