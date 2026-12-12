@@ -46,81 +46,106 @@ async function runBoardSync({ tabId, platform, retryOnVisit }) {
   const tab = await chrome.tabs.get(tabId);
   if (platformForUrl(tab.url) !== platform)
     throw new Error("The active tab changed. Open the job board and try again.");
-  const pendingKey = pendingSyncKey(platform);
-  const glintsKnownLocationIds =
-    platform === "Glints"
-      ? await serialize(async () => {
-          if ((await activeSession())?.id !== start.id) throw new Error("ApplyTrack locked during sync. Try again.");
-          const { data } = await openData(await readVault());
-          return data.applications
-            .filter((application) => application.platform === "Glints" && application.location)
-            .map((application) => postingId("Glints", application.jobUrl))
-            .filter(Boolean);
-        })
-      : undefined;
+  const glintsKnownLocationIds = platform === "Glints" ? await knownGlintsLocations(start) : undefined;
   let rows;
   try {
     rows = await fetchBoardRows(tab, platform, glintsKnownLocationIds);
   } catch (error) {
-    if (!retryOnVisit || !(await hasAccess(platform))) throw error;
-    const queued = await serialize(async () => {
-      if ((await activeSession())?.id !== start.id) return false;
-      await chrome.storage.session.set({ [pendingKey]: { stage: linkedInStage(tab.url) ?? null } });
-      return true;
-    });
-    if (!queued) throw error;
+    if (!retryOnVisit || !(await hasAccess(platform)) || !(await queueRetry(start, tab, platform))) throw error;
     return { pending: true, reason: error.message };
   }
   let detailsUnavailable = 0;
   if (platform === "JobStreet" && rows.jobs.length) {
-    const applications = await serialize(async () => {
-      if ((await activeSession())?.id !== start.id || !(await hasAccess(platform))) {
-        throw new Error("ApplyTrack locked or access changed during sync. Try again.");
-      }
-      return (await openData(await readVault())).data.applications;
-    });
+    const applications = await inSameSession(
+      start,
+      async () => (await openData(await readVault())).data.applications,
+      platform,
+    );
     rows = { ...rows, jobs: await enrichJobStreetRows(rows.jobs, applications) };
   }
   if (platform === "Indeed" && rows.jobs.length) {
-    const pending = await serialize(async () => {
-      if ((await activeSession())?.id !== start.id) {
-        throw new Error("ApplyTrack locked during sync. Try again.");
-      }
-      const { key, data } = await openData(await readVault());
-      const cached = await readIndeedDetails(key);
-      const existing = new Map(
-        data.applications
-          .filter((row) => row.platform === "Indeed")
-          .map((row) => [postingId("Indeed", row.jobUrl) || row.externalId, row]),
+    ({ rows, detailsUnavailable } = await fillIndeedDetails(start, tab, rows));
+  }
+  return inSameSession(
+    start,
+    async () => {
+      const record = await readVault();
+      const { key, data } = await openData(record);
+      const summary = await savePlatformRows({ record, key, data }, platform, rows, "sync");
+      await chrome.storage.session.remove(pendingSyncKey(platform));
+      return { ...summary, skipped: summary.skipped + (rows.skipped ?? 0), detailsUnavailable };
+    },
+    platform,
+  );
+}
+
+// Runs a task in the vault queue, but only while the session that started the sync is still unlocked
+// and, when a board is given, while the user still grants access to it.
+function inSameSession(start, task, board) {
+  return serialize(async () => {
+    if ((await activeSession())?.id !== start.id || (board && !(await hasAccess(board)))) {
+      throw new Error(
+        board
+          ? "ApplyTrack locked or access changed during sync. Try again."
+          : "ApplyTrack locked during sync. Try again.",
       );
-      return rows.jobs.flatMap((row) => {
-        const id = row?.jobKey?.toLowerCase();
-        if (!id) return [];
-        const saved = existing.get(id);
-        const details = fillMissingJobDetails(row, cached[id]);
-        const needsLocation = !(saved?.location || details.location);
-        return (saved?.employmentType || details.employmentType) && (saved?.salary || details.salary) && !needsLocation
-          ? []
-          : [{ jobKey: id, jobUrl: row.jobUrl, needsLocation }];
-      });
-    });
-    const details = await loadIndeedPostingDetails(pending, tab.windowId);
-    detailsUnavailable = new Set(pending.map(({ jobKey }) => jobKey)).size - details.size;
-    rows = {
+    }
+    return task();
+  });
+}
+
+// Glints postings whose location is already saved, so the reader can skip looking them up again.
+function knownGlintsLocations(start) {
+  return inSameSession(start, async () => {
+    const { data } = await openData(await readVault());
+    return data.applications
+      .filter((application) => application.platform === "Glints" && application.location)
+      .map((application) => postingId("Glints", application.jobUrl))
+      .filter(Boolean);
+  });
+}
+
+// Remembers a failed sync so it runs again when the user opens the board. False when the session changed.
+function queueRetry(start, tab, platform) {
+  return serialize(async () => {
+    if ((await activeSession())?.id !== start.id) return false;
+    await chrome.storage.session.set({ [pendingSyncKey(platform)]: { stage: linkedInStage(tab.url) ?? null } });
+    return true;
+  });
+}
+
+// Indeed's history lacks salary, employment type and sometimes location, so those are read from the postings
+// that neither the saved application nor the cached details already cover.
+async function fillIndeedDetails(start, tab, rows) {
+  const pending = await inSameSession(start, async () => {
+    const { key, data } = await openData(await readVault());
+    return indeedPostingsToLoad(rows.jobs, data.applications, await readIndeedDetails(key));
+  });
+  const details = await loadIndeedPostingDetails(pending, tab.windowId);
+  return {
+    detailsUnavailable: new Set(pending.map(({ jobKey }) => jobKey)).size - details.size,
+    rows: {
       ...rows,
       jobs: rows.jobs.map((row) => fillMissingJobDetails(row, details.get(row?.jobKey?.toLowerCase()))),
-    };
-  }
-  return serialize(async () => {
-    const current = await activeSession();
-    if (!current || current.id !== start.id || !(await hasAccess(platform))) {
-      throw new Error("ApplyTrack locked or access changed during sync. Try again.");
-    }
-    const record = await readVault();
-    const { key, data } = await openData(record);
-    const summary = await savePlatformRows({ record, key, data }, platform, rows, "sync");
-    await chrome.storage.session.remove(pendingKey);
-    return { ...summary, skipped: summary.skipped + (rows.skipped ?? 0), detailsUnavailable };
+    },
+  };
+}
+
+function indeedPostingsToLoad(jobs, applications, cached) {
+  const existing = new Map(
+    applications
+      .filter((row) => row.platform === "Indeed")
+      .map((row) => [postingId("Indeed", row.jobUrl) || row.externalId, row]),
+  );
+  return jobs.flatMap((row) => {
+    const id = row?.jobKey?.toLowerCase();
+    if (!id) return [];
+    const saved = existing.get(id);
+    const details = fillMissingJobDetails(row, cached[id]);
+    const needsLocation = !(saved?.location || details.location);
+    return (saved?.employmentType || details.employmentType) && (saved?.salary || details.salary) && !needsLocation
+      ? []
+      : [{ jobKey: id, jobUrl: row.jobUrl, needsLocation }];
   });
 }
 
