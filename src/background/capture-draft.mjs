@@ -1,7 +1,7 @@
 // "Capture this job": the draft the capture panel fills in from the job page.
 import { readJobPage } from "../job-boards/capture.ts";
 import { postingId } from "../job-boards/platforms.ts";
-import { sessionKey } from "./vault-session.mjs";
+import { sessionKey } from "./vault-session.ts";
 import { fillMissingJobDetails, readIndeedDetails } from "./platform-rows.mjs";
 import { readGlintsCaptureDetails } from "./glints-capture.mjs";
 

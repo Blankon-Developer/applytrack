@@ -3,7 +3,7 @@
 import { readVault } from "../vault/storage.ts";
 import { findGlintsSubmittedApplication, findRecentGlintsApplication } from "../job-boards/history/glints.ts";
 import { hasAccess, platformForUrl, postingId } from "../job-boards/platforms.ts";
-import { activeSession, openData } from "./vault-session.mjs";
+import { activeSession, openData } from "./vault-session.ts";
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const recommendedJobs = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/){0,2}(?:opportunities\/)?jobs\/recommended(?:\/|$)/i;

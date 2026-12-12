@@ -4,12 +4,17 @@
 import { indeedMyJobs } from "../job-boards/boards/indeed.ts";
 import { linkedInStage } from "../job-boards/platforms.ts";
 
+/** The page a message came from: the tab's URL and the board it belongs to. */
+export type SenderPage = { platform: string | undefined; url: string };
+type Rule = (page: SenderPage) => boolean;
+
 const indeedApplyForm = /^https:\/\/smartapply\.indeed\.com\/beta\/indeedapply\//i;
 const indeedJobPage = /^https:\/\/(?:id|www)\.indeed\.com\//;
 // Boards whose apply flows span several pages.
-const flowPage = ({ platform, url }) => platform === "JobStreet" || platform === "Glints" || indeedApplyForm.test(url);
+const flowPage: Rule = ({ platform, url }) =>
+  platform === "JobStreet" || platform === "Glints" || indeedApplyForm.test(url);
 
-const rules = {
+const rules: Record<string, Rule> = {
   // "Capture this job" and auto-capture on any supported board.
   APPLYTRACK_CAPTURE: () => true,
   // Glints reports a submitted application or a confirmed apply modal.
@@ -27,6 +32,6 @@ const rules = {
   APPLYTRACK_INDEED_DETAILS: ({ url }) => indeedJobPage.test(url),
 };
 
-export function acceptsPageMessage(type, page) {
+export function acceptsPageMessage(type: string, page: SenderPage): boolean {
   return Object.hasOwn(rules, type) && rules[type](page);
 }

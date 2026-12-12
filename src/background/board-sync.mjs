@@ -11,7 +11,7 @@ import {
   postingId,
   reconcileScripts,
 } from "../job-boards/platforms.ts";
-import { activeSession, openData, serialize } from "./vault-session.mjs";
+import { activeSession, openData, serialize } from "./vault-session.ts";
 import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
 
 const boardSyncs = new Map();

@@ -1,8 +1,8 @@
-﻿import { LOCK_ALARM, serialize, sessionKey } from "./vault-session.mjs";
-import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
+﻿import { LOCK_ALARM, serialize, sessionKey } from "./vault-session.ts";
+import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.ts";
 import { forgetFlow } from "./apply-flow.mjs";
 import { handleVaultRequest } from "./vault-actions.mjs";
-import { acceptsPageMessage } from "./message-rules.mjs";
+import { acceptsPageMessage } from "./message-rules.ts";
 import { handlePageMessage } from "./page-messages.mjs";
 import { forgetRevokedSyncs, retryBoardSync, syncBoard } from "./board-sync.mjs";
 import { acceptJobStreetRows } from "../job-boards/history/jobstreet.ts";

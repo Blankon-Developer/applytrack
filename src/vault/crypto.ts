@@ -1,6 +1,6 @@
 import { ARGON2ID, checkKdf, deriveAesKey, type KdfParams } from "./kdf.ts";
 
-type Bytes = Uint8Array<ArrayBuffer>;
+export type Bytes = Uint8Array<ArrayBuffer>;
 
 /** AES-GCM output, base64 encoded. */
 export type SealedData = { iv: string; ciphertext: string };

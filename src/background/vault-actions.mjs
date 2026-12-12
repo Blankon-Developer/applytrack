@@ -36,8 +36,8 @@ import {
   unlockKey,
   UNLOCK_THROTTLE,
   writeData,
-} from "./vault-session.mjs";
-import { refreshReminders } from "./reminder-alerts.mjs";
+} from "./vault-session.ts";
+import { refreshReminders } from "./reminder-alerts.ts";
 import { pendingSyncKeys, retryActiveBoard } from "./board-sync.mjs";
 import { readCapturePanel } from "./capture-draft.mjs";
 

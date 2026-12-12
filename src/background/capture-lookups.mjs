@@ -6,7 +6,7 @@ import { fetchKalibrrPostingLocation } from "../job-boards/history/kalibrr.ts";
 import { loadIndeedCaptureDetails } from "../job-boards/history/indeed-posting.ts";
 import { loadJobStreetPostingDetails } from "../job-boards/history/jobstreet-posting.ts";
 import { hasAccess, postingId } from "../job-boards/platforms.ts";
-import { activeSession, openData, saveData, serialize } from "./vault-session.mjs";
+import { activeSession, openData, saveData, serialize } from "./vault-session.ts";
 import { fillMissingJobDetails } from "./platform-rows.mjs";
 
 // Applies `update` to a captured application if the same session is still unlocked, the board still has

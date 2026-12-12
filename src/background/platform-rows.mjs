@@ -3,7 +3,7 @@ import { decryptVault } from "../vault/crypto.ts";
 import { applyPlatformRows } from "../job-boards/platform-sync.ts";
 import { jobStreetSalaryLabel } from "../job-boards/history/jobstreet-posting.ts";
 import { postingId } from "../job-boards/platforms.ts";
-import { INDEED_DETAILS, saveData } from "./vault-session.mjs";
+import { INDEED_DETAILS, saveData } from "./vault-session.ts";
 
 // Indeed posting details seen in this session, keyed by job key. Stored encrypted with the session key.
 export async function readIndeedDetails(key) {
