@@ -175,26 +175,15 @@ async function platformMessage(message, sender, platform) {
   }
   if (data.settings.autoCapture?.[platform] !== true) return { skipped: true };
   const { type } = message;
-  if (type === "APPLYTRACK_GLINTS_SUBMITTED") {
+  if (type === "APPLYTRACK_GLINTS_SUBMITTED" || type === "APPLYTRACK_GLINTS_MODAL_CONFIRM") {
     const details = message.details;
+    const jobId = postingId("Glints", details?.jobUrl);
+    // A submission names its job, so the details must be for that job; a modal confirmation does not.
+    const rightJob = type === "APPLYTRACK_GLINTS_SUBMITTED" ? jobId === message.jobId : Boolean(jobId);
     if (
       platform !== "Glints" ||
       message.captureSessionId !== current.id ||
-      postingId("Glints", details?.jobUrl) !== message.jobId ||
-      details?.platform !== "Glints" ||
-      !details.jobTitle ||
-      !details.companyName
-    )
-      return { skipped: true };
-    const summary = await savePlatformRows(record, key, data, platform, details, "capture");
-    return { ok: true, summary };
-  }
-  if (type === "APPLYTRACK_GLINTS_MODAL_CONFIRM") {
-    const details = message.details;
-    if (
-      platform !== "Glints" ||
-      message.captureSessionId !== current.id ||
-      !postingId("Glints", details?.jobUrl) ||
+      !rightJob ||
       details?.platform !== "Glints" ||
       !details.jobTitle ||
       !details.companyName
