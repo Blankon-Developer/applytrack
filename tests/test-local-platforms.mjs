@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applyPlatformRows } from "../src/job-boards/platform-sync.mjs";
 import { emptyData, saveApplication, validateData } from "../src/applications/model.mjs";
 import { platformForUrl } from "../src/job-boards/platforms.mjs";
-import { fetchBoardRows } from "../src/job-boards/board-readers.mjs";
+import { readBoardHistory } from "../src/job-boards/history/index.mjs";
 import { loadIndeedPostingDetails } from "../src/job-boards/history/indeed-posting.mjs";
 import { readKalibrrApplications } from "../src/job-boards/history/kalibrr.mjs";
 import { aggregateGlintsPayloads } from "../src/job-boards/parsers/glints-client.ts";
@@ -91,16 +91,16 @@ test("Indeed sync opens My Jobs in the background and cleans up its temporary ta
     },
   };
   const regularTab = { id: 4, windowId: 2, url: "https://www.indeed.com/jobs?q=developer" };
-  assert.deepEqual(await fetchBoardRows(regularTab, "Indeed"), { jobs, skipped: 1 });
+  assert.deepEqual(await readBoardHistory(regularTab, "Indeed"), { jobs, skipped: 1 });
   assert.deepEqual(tabsOpened, [{ active: false, windowId: 2, url: syncTab.url }]);
   assert.deepEqual(tabsClosed, [12]);
-  assert.deepEqual(await fetchBoardRows({ id: 5, url: "https://myjobs.indeed.com/archived" }, "Indeed"), {
+  assert.deepEqual(await readBoardHistory({ id: 5, url: "https://myjobs.indeed.com/archived" }, "Indeed"), {
     jobs,
     skipped: 1,
   });
   assert.equal(tabsOpened.length, 1);
   redirected = true;
-  await assert.rejects(fetchBoardRows(regularTab, "Indeed"), /Sign in to Indeed/);
+  await assert.rejects(readBoardHistory(regularTab, "Indeed"), /Sign in to Indeed/);
   assert.deepEqual(tabsClosed, [12, 12]);
 });
 

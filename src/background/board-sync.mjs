@@ -2,7 +2,7 @@
 import { readVault } from "../vault/storage.mjs";
 import { loadIndeedPostingDetails } from "../job-boards/history/indeed-posting.mjs";
 import { enrichJobStreetRows } from "../job-boards/history/jobstreet-posting.mjs";
-import { fetchBoardRows } from "../job-boards/board-readers.mjs";
+import { readBoardHistory } from "../job-boards/history/index.mjs";
 import {
   boards,
   hasAccess,
@@ -49,7 +49,7 @@ async function runBoardSync({ tabId, platform, retryOnVisit }) {
   const glintsKnownLocationIds = platform === "Glints" ? await knownGlintsLocations(start) : undefined;
   let rows;
   try {
-    rows = await fetchBoardRows(tab, platform, glintsKnownLocationIds);
+    rows = await readBoardHistory(tab, platform, { glintsKnownLocationIds });
   } catch (error) {
     if (!retryOnVisit || !(await hasAccess(platform)) || !(await queueRetry(start, tab, platform))) throw error;
     return { pending: true, reason: error.message };

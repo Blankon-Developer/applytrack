@@ -1,11 +1,7 @@
 ﻿import { findDuplicate, statuses } from "../applications/model.mjs";
 import { platformForUrl, postingId } from "./platforms.mjs";
 import { date, text } from "./row-values.mjs";
-import { kalibrrRows } from "./history/kalibrr.mjs";
-import { linkedInRows } from "./history/linkedin.mjs";
-import { jobStreetRows } from "./history/jobstreet.mjs";
-import { glintsRows } from "./history/glints.mjs";
-import { indeedRows } from "./history/indeed.mjs";
+import { boardHistories } from "./history/index.mjs";
 
 const baseline = new Set(["SAVED", "CLICKED_APPLY", "APPLIED"]);
 const terminal = new Set(["OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
@@ -54,12 +50,7 @@ export function sourceRows(platform, payload, trigger) {
       },
     ];
   }
-  if (platform === "Glints") return glintsRows(payload);
-  if (platform === "JobStreet") return jobStreetRows(payload);
-  if (platform === "LinkedIn") return linkedInRows(payload);
-  if (platform === "Kalibrr") return kalibrrRows(payload);
-  if (platform === "Indeed") return indeedRows(payload);
-  return [];
+  return Object.hasOwn(boardHistories, platform) ? boardHistories[platform].rows(payload) : [];
 }
 
 function resolveIndeed(applications, row) {
