@@ -38,7 +38,7 @@ import {
   writeData,
 } from "./vault-session.ts";
 import { refreshReminders } from "./reminder-alerts.ts";
-import { pendingSyncKeys, retryActiveBoard } from "./board-sync.mjs";
+import { pendingSyncKeys, retryActiveBoard } from "./board-sync.ts";
 import { readCapturePanel } from "./capture-draft.ts";
 
 const MAX_BULK_SELECTION = 100;
