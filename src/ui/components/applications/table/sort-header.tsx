@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { ApplicationSortField, SortDirection } from "@/ui/data";
 import { cn } from "@/ui/utils";
@@ -7,6 +8,20 @@ export type SortableColumn = { key: ApplicationSortField; label: string };
 const ACTIVE_OPTION = "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300";
 const OPTION =
   "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/5";
+
+/** Which column's sort menu is open; any click outside a menu closes it. */
+export function useOpenSortMenu() {
+  const [openMenu, setOpenMenu] = useState<ApplicationSortField | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = () => setOpenMenu(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [openMenu]);
+
+  return [openMenu, setOpenMenu] as const;
+}
 
 function SortIcon({ sorted, dir }: { sorted: boolean; dir: SortDirection }) {
   if (!sorted) return <ArrowUpDown className="h-3 w-3 opacity-45" />;
