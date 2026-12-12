@@ -1,7 +1,7 @@
 // Confirming Glints submissions. Glints pages report only ids or a title, so the job details are read
 // from the Glints API with the user's session, or from the page itself as a fallback.
 import { readVault } from "../vault/storage.ts";
-import { findGlintsSubmittedApplication, findRecentGlintsApplication } from "../job-boards/history/glints.mjs";
+import { findGlintsSubmittedApplication, findRecentGlintsApplication } from "../job-boards/history/glints.ts";
 import { hasAccess, platformForUrl, postingId } from "../job-boards/platforms.ts";
 import { activeSession, openData } from "./vault-session.mjs";
 

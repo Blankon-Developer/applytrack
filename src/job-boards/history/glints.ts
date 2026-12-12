@@ -1,6 +1,23 @@
 // Reading Glints application history through the Glints API, with the user's signed-in session.
 import { aggregateGlintsPayloads } from "../parsers/index.ts";
+import type { PlatformApplicationCandidate } from "../parsers/platform.ts";
+import type { GlintsRawPayloads } from "../parsers/glints-client.ts";
+import type { SourceRow } from "../row-values.ts";
 import { timelineRows } from "./timeline-rows.ts";
+
+// The parts of Glints API responses read here. Everything else is passed on to the parsers as is.
+type GlintsLocation = { name?: unknown; defaultName?: unknown; level?: unknown; parents?: GlintsLocation[] };
+type GlintsJob = {
+  id?: unknown;
+  title?: unknown;
+  CompanyId?: unknown;
+  company?: { id?: unknown };
+  location?: GlintsLocation;
+  country?: { name?: unknown };
+  links?: { company?: { id?: unknown }; city?: { name?: unknown } };
+};
+type GlintsApplication = { id?: unknown; createdAt?: unknown; job?: GlintsJob; links?: { job?: GlintsJob } };
+type GlintsResponse<T> = { data?: T; count?: unknown } | null | undefined;
 
 const GLINTS_ORIGIN = "https://glints.com";
 
@@ -20,7 +37,7 @@ const PULL_DELAY_MS = 300;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function detailInclude() {
   return encodeURIComponent(
@@ -40,7 +57,7 @@ function detailInclude() {
   );
 }
 
-async function glintsGetJson(path, signal) {
+async function glintsGetJson<T = unknown>(path: string, signal?: AbortSignal): Promise<GlintsResponse<T>> {
   const res = await fetch(GLINTS_ORIGIN + path, {
     credentials: "include",
     headers: { Accept: "application/json, text/plain, */*" },
@@ -62,23 +79,28 @@ async function glintsGetJson(path, signal) {
   return res.json();
 }
 
-export async function findRecentGlintsApplication(title, company, observedAt) {
-  const clean = (value) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "");
+// The application the Glints apply modal just confirmed: the only recent one with this title and company.
+export async function findRecentGlintsApplication(
+  title: string,
+  company: string,
+  observedAt: string,
+): Promise<PlatformApplicationCandidate | undefined> {
+  const clean = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : "");
   const expectedTitle = clean(title);
   const expectedCompany = clean(company);
   const observed = Date.parse(observedAt);
   if (!expectedTitle || !expectedCompany || !Number.isFinite(observed)) return undefined;
-  const json = await glintsGetJson(
+  const json = await glintsGetJson<GlintsApplication[]>(
     "/api/me/applications?limit=20&offset=0&include=Job&order=createdAt%20DESC",
     AbortSignal.timeout(5_000),
   );
-  const rows = Array.isArray(json?.data) ? json.data.slice(0, 20) : [];
+  const rows = Array.isArray(json?.data) ? json!.data!.slice(0, 20) : [];
   const margin = 10 * 60_000;
   const shortlist = rows.filter((row) => {
     const job = row?.job ?? row?.links?.job;
     return (
       clean(job?.title) === expectedTitle &&
-      Math.abs(Date.parse(row?.createdAt) - observed) <= margin &&
+      Math.abs(Date.parse(row?.createdAt as string) - observed) <= margin &&
       typeof row?.id === "string" &&
       UUID_RE.test(row.id)
     );
@@ -87,8 +109,8 @@ export async function findRecentGlintsApplication(title, company, observedAt) {
   const details = (
     await Promise.all(
       shortlist.map((row) =>
-        glintsGetJson(
-          `/api/me/applications/${row.id}?includeApplicationStatusTracking=true&include=${detailInclude()}`,
+        glintsGetJson<GlintsApplication>(
+          `/api/me/applications/${String(row.id)}?includeApplicationStatusTracking=true&include=${detailInclude()}`,
           AbortSignal.timeout(5_000),
         ).catch(() => undefined),
       ),
@@ -102,10 +124,10 @@ export async function findRecentGlintsApplication(title, company, observedAt) {
           const inlineCompany = job?.company ?? job?.links?.company;
           return job?.CompanyId ?? inlineCompany?.id;
         })
-        .filter((id) => typeof id === "string" && UUID_RE.test(id)),
+        .filter((id): id is string => typeof id === "string" && UUID_RE.test(id)),
     ),
   ];
-  const companies = [];
+  const companies: unknown[] = [];
   if (companyIds.length) {
     const attributes = encodeURIComponent(JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]));
     const where = encodeURIComponent(JSON.stringify({ id: { $in: companyIds } }));
@@ -120,12 +142,17 @@ export async function findRecentGlintsApplication(title, company, observedAt) {
     (row) =>
       clean(row.jobTitle) === expectedTitle &&
       clean(row.companyName) === expectedCompany &&
-      Math.abs(Date.parse(row.appliedAt) - observed) <= margin,
+      Math.abs(Date.parse(String(row.appliedAt)) - observed) <= margin,
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-export async function findGlintsSubmittedApplication(jobId, applicationId, appliedAt) {
+// The application Glints reports for a submission seen on the page, retried briefly while Glints catches up.
+export async function findGlintsSubmittedApplication(
+  jobId: string,
+  applicationId: string,
+  appliedAt: string,
+): Promise<PlatformApplicationCandidate | undefined> {
   if (
     !UUID_RE.test(jobId ?? "") ||
     !UUID_RE.test(applicationId ?? "") ||
@@ -134,15 +161,15 @@ export async function findGlintsSubmittedApplication(jobId, applicationId, appli
   )
     return undefined;
   const submittedAt = Date.parse(appliedAt);
-  let detail;
+  let detail: GlintsResponse<GlintsApplication>;
   for (let attempt = 0; attempt < 3; attempt++) {
-    detail = await glintsGetJson(
+    detail = await glintsGetJson<GlintsApplication>(
       `/api/me/applications/${applicationId}?includeApplicationStatusTracking=true&include=${detailInclude()}`,
       AbortSignal.timeout(5_000),
     ).catch(() => undefined);
     const row = detail?.data;
     const job = row?.job ?? row?.links?.job;
-    const createdAt = Date.parse(row?.createdAt);
+    const createdAt = Date.parse(row?.createdAt as string);
     if (
       row?.id === applicationId &&
       job?.id === jobId &&
@@ -155,11 +182,15 @@ export async function findGlintsSubmittedApplication(jobId, applicationId, appli
   }
   const row = detail?.data;
   const job = row?.job ?? row?.links?.job;
-  if (row?.id !== applicationId || job?.id !== jobId || Math.abs(Date.parse(row.createdAt) - submittedAt) > 5 * 60_000)
+  if (
+    row?.id !== applicationId ||
+    job?.id !== jobId ||
+    Math.abs(Date.parse(row.createdAt as string) - submittedAt) > 5 * 60_000
+  )
     return undefined;
-  const inlineCompany = job.company ?? job.links?.company;
-  const companyId = job.CompanyId ?? inlineCompany?.id;
-  const companies = [];
+  const inlineCompany = job!.company ?? job!.links?.company;
+  const companyId = job!.CompanyId ?? inlineCompany?.id;
+  const companies: unknown[] = [];
   if (typeof companyId === "string" && UUID_RE.test(companyId)) {
     const attributes = encodeURIComponent(JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]));
     const where = encodeURIComponent(JSON.stringify({ id: { $in: [companyId] } }));
@@ -174,16 +205,18 @@ export async function findGlintsSubmittedApplication(jobId, applicationId, appli
   return candidate?.companyName !== "Unknown Company" ? candidate : undefined;
 }
 
-function hasReadableGlintsLocation(job) {
+// Whether the job already names a city, region or country, so its posting need not be fetched for one.
+function hasReadableGlintsLocation(job: GlintsJob | undefined): boolean {
   const location = job?.location;
-  const hasText = (value) => typeof value === "string" && Boolean(value.trim());
+  const hasText = (value: unknown) => typeof value === "string" && Boolean(value.trim());
   return Boolean(
     hasText(job?.links?.city?.name) ||
     hasText(location?.name) ||
     hasText(location?.defaultName) ||
     (Array.isArray(location?.parents) &&
       location.parents.some(
-        (parent) => [2, 3, 4].includes(parent?.level) && (hasText(parent?.name) || hasText(parent?.defaultName)),
+        (parent) =>
+          [2, 3, 4].includes(parent?.level as number) && (hasText(parent?.name) || hasText(parent?.defaultName)),
       )) ||
     hasText(job?.country?.name),
   );
@@ -191,26 +224,26 @@ function hasReadableGlintsLocation(job) {
 
 // Pulls the applications list, their status timelines, company details and missing posting locations.
 // Postings in knownLocationJobIds already have a saved location and are not looked up again.
-export async function readGlintsHistory(knownLocationJobIds = []) {
+export async function readGlintsHistory(knownLocationJobIds: unknown = []): Promise<GlintsRawPayloads> {
   const knownJobIds = new Set(
     (Array.isArray(knownLocationJobIds) ? knownLocationJobIds : []).filter(
-      (id) => typeof id === "string" && UUID_RE.test(id),
+      (id): id is string => typeof id === "string" && UUID_RE.test(id),
     ),
   );
-  const list = [];
+  const list: GlintsApplication[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
-    const json = await glintsGetJson(
+    const json = await glintsGetJson<GlintsApplication[]>(
       `/api/me/applications?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}&include=Job&order=createdAt%20DESC`,
     );
-    const rows = Array.isArray(json?.data) ? json.data : [];
+    const rows = Array.isArray(json?.data) ? json!.data! : [];
     list.push(...rows);
-    const total = typeof json?.count === "number" ? json.count : list.length;
+    const total = typeof json?.count === "number" ? json!.count : list.length;
     if (rows.length < PAGE_SIZE || list.length >= total) break;
   }
 
-  const applicationIds = [];
-  const jobIds = new Set();
-  const companyIds = new Set();
+  const applicationIds: string[] = [];
+  const jobIds = new Set<string>();
+  const companyIds = new Set<string>();
   for (const row of list) {
     if (typeof row?.id === "string" && UUID_RE.test(row.id)) {
       applicationIds.push(row.id);
@@ -226,9 +259,9 @@ export async function readGlintsHistory(knownLocationJobIds = []) {
     }
   }
 
-  const companies = [];
+  const companies: unknown[] = [];
   const attributes = encodeURIComponent(JSON.stringify(["id", "name", "brandName", "logo", "LocationId"]));
-  const companyChunk = [];
+  const companyChunk: string[] = [];
   for (const id of companyIds) {
     companyChunk.push(id);
     if (companyChunk.length === 40) {
@@ -247,10 +280,10 @@ export async function readGlintsHistory(knownLocationJobIds = []) {
     );
   }
 
-  const details = [];
+  const details: GlintsResponse<GlintsApplication>[] = [];
   for (const id of applicationIds.slice(0, MAX_DETAILS)) {
     details.push(
-      await glintsGetJson(
+      await glintsGetJson<GlintsApplication>(
         `/api/me/applications/${id}?includeApplicationStatusTracking=true&include=${detailInclude()}`,
       ),
     );
@@ -264,7 +297,7 @@ export async function readGlintsHistory(knownLocationJobIds = []) {
     }
   }
 
-  const jobLocations = [];
+  const jobLocations: unknown[] = [];
   const missingLocationIds = [...jobIds].filter((id) => !knownJobIds.has(id)).slice(0, MAX_JOB_LOCATION_LOOKUPS);
   const locationDeadline = Date.now() + 35_000;
   for (let start = 0; start < missingLocationIds.length; start += JOB_LOCATION_CONCURRENCY) {
@@ -274,11 +307,11 @@ export async function readGlintsHistory(knownLocationJobIds = []) {
     const results = await Promise.all(
       batch.map(async (id) => {
         try {
-          const json = await glintsGetJson(
+          const json = await glintsGetJson<{ id?: unknown }>(
             `/api/v2/job/${id}`,
             AbortSignal.timeout(Math.min(JOB_LOCATION_TIMEOUT_MS, remaining)),
           );
-          return json?.data?.id === id ? json.data : undefined;
+          return json?.data?.id === id ? json!.data : undefined;
         } catch {
           // Location enrichment is optional; keep the applications and timelines.
           return undefined;
@@ -295,6 +328,6 @@ export async function readGlintsHistory(knownLocationJobIds = []) {
 }
 
 // Turns the pulled responses into sync rows, one per application with its status timeline.
-export function glintsRows(payload) {
+export function glintsRows(payload: GlintsRawPayloads): SourceRow[] {
   return timelineRows("Glints", aggregateGlintsPayloads(payload).candidates);
 }

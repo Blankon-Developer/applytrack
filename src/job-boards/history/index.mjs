@@ -2,7 +2,7 @@
 //   read(tab, context)  reads the history from a signed-in tab of the board (or a background tab it opens)
 //   rows(payload)       turns what was read into rows for applyPlatformRows
 import { platformForUrl } from "../platforms.ts";
-import { glintsRows, readGlintsHistory } from "./glints.mjs";
+import { glintsRows, readGlintsHistory } from "./glints.ts";
 import { indeedRows, readIndeedHistory } from "./indeed.ts";
 import { jobStreetRows, readJobStreetHistory } from "./jobstreet.ts";
 import { kalibrrRows, readKalibrrHistory } from "./kalibrr.ts";
