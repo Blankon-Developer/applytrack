@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { access, cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -13,7 +13,6 @@ if (!executable) throw new Error("Pass the path to a Chromium browser that suppo
 const build = resolve("dist");
 const upgradeFrom = process.argv.find((arg) => arg.startsWith("--upgrade-from="))?.slice("--upgrade-from=".length);
 let extension = build;
-let storageModule = "vault/storage.mjs";
 const platformFixtures = process.argv.includes("--platform-fixtures");
 const tempRoot = await realpath(tmpdir());
 const profile = await mkdtemp(join(tempRoot, "applytrack-test-"));
@@ -174,12 +173,6 @@ try {
   if (platformFixtures || upgradeFrom) {
     extension = join(profile, "fixture-extension");
     await cp(upgradeFrom ? resolve(upgradeFrom) : build, extension, { recursive: true });
-    if (upgradeFrom) {
-      storageModule = await access(join(extension, storageModule)).then(
-        () => storageModule,
-        () => "storage.mjs",
-      );
-    }
     await grantFixturePermissions();
   }
   const baseUrl = await start();
@@ -259,10 +252,22 @@ try {
   assert.equal((await call("preview-import", { backup: corrupt, passphrase: backupPassphrase })).ok, false);
   const stored = await evaluate(`
     (async () => {
-      const { readVault } = await import(chrome.runtime.getURL(${JSON.stringify(storageModule)}));
-      return JSON.stringify(await readVault());
+      // Reads the stored record directly, as the worker bundle exposes no modules to import.
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open("applytrack-local");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const record = await new Promise((resolve, reject) => {
+        const request = database.transaction("vault").objectStore("vault").get("active");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      database.close();
+      return JSON.stringify(record);
     })()
   `);
+  assert.ok(JSON.parse(stored).payload, "the vault record is stored");
   assert.equal(stored.includes("Developer"), false);
   assert.equal(stored.includes(firstPassword), false);
   assert.equal(stored.includes(firstCode), false);

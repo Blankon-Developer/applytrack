@@ -24,26 +24,12 @@ try {
 
   await Promise.all([
     copy("manifest.json"),
-    copy("worker.mjs"),
     cp(join(root, "LICENSE"), join(staging, "LICENSE")),
     copy("assets/icons", "icons"),
     copy("job-boards/content", "adapters"),
-    copy("background"),
-    copy("vault"),
-    copy("applications/model.mjs"),
-    copy("reminders"),
-    ...[
-      "board-readers.mjs",
-      "capture.mjs",
-      "indeed-posting.mjs",
-      "jobstreet-posting.mjs",
-      "platforms.mjs",
-      "readers.mjs",
-    ].map((name) => copy("job-boards/" + name)),
     ...["dashboard.html", "popup.html", "capture-panel.html", "vault.html", "style.css"].map((name) =>
       copy("ui/" + name, name),
     ),
-    copy("ui/interface.mjs"),
     ...["inter-latin.woff2", "inter-OFL.txt"].map((name) => copy("assets/" + name, "ui/" + name)),
   ]);
 
@@ -75,18 +61,12 @@ try {
       legalComments: "linked",
       jsx: "automatic",
     }),
+    // The service worker and the vault page stay readable (not minified) so they are easy to audit.
     build({
       ...bundleOptions,
-      entryPoints: ["src/job-boards/platform-sync.mjs"],
-      outfile: join(staging, "job-boards", "platform-sync.mjs"),
-      external: ["../applications/model.mjs", "./platforms.mjs"],
-    }),
-    // The service worker loads vault modules unbundled, so bundle hash-wasm into kdf.mjs in place.
-    build({
-      ...bundleOptions,
-      entryPoints: ["src/vault/kdf.mjs"],
-      outfile: join(staging, "vault", "kdf.mjs"),
-      allowOverwrite: true,
+      entryPoints: { worker: "src/worker.mjs", "ui/interface": "src/ui/interface.mjs" },
+      outdir: staging,
+      outExtension: { ".js": ".mjs" },
       legalComments: "inline",
     }),
   ]).then((results) => {
