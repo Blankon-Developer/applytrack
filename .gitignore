@@ -1,0 +1,15 @@
+/node_modules/
+/dist/
+/.extension-build-*/
+/out/
+/coverage/
+*.har
+*.rar
+*.zip
+.env
+.env.*
+*.pem
+cookies.txt
+.DS_Store
+*.tsbuildinfo
+npm-debug.log*
