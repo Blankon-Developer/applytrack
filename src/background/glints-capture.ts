@@ -14,8 +14,9 @@ export type GlintsLookup = {
   sessionId?: string;
 };
 export type GlintsCaptureDetails = JobPage & { appliedAt?: string };
-type SubmissionMessage = { jobId?: unknown; applicationId?: unknown; appliedAt?: unknown };
-type ModalMessage = { jobTitle?: unknown; companyName?: unknown; observedAt?: unknown };
+// The fields each message is checked for; anything else the page sent is ignored.
+type SubmissionMessage = Record<string, unknown> & { jobId?: unknown; applicationId?: unknown; appliedAt?: unknown };
+type ModalMessage = Record<string, unknown> & { jobTitle?: unknown; companyName?: unknown; observedAt?: unknown };
 type DescribedJob = { jobUrl?: string; platform?: string; jobTitle?: string; companyName?: string };
 
 // The parts of a Glints API job (/api/v2/job/:id) that are read.
