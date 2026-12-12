@@ -52,7 +52,7 @@ export function rule(settings: Settings): { autoRejectDays: number | null; targe
   return { autoRejectDays: settings.autoRejectDays ?? null, target: settings.autoStatusTarget ?? "NO_INFO" };
 }
 
-export function setRule(settings: Settings, { days, target }: { days: unknown; target?: unknown }) {
+export function setRule(settings: Settings, { days, target }: { days?: unknown; target?: unknown }) {
   if (
     !(days === null || (typeof days === "number" && Number.isInteger(days) && days >= 1 && days <= 365)) ||
     (target !== undefined && !AUTO_STATUS_TARGETS.includes(target as AutoStatusTarget))
