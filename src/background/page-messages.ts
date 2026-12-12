@@ -1,5 +1,5 @@
 // Messages from job board pages: captures, submissions, status updates and apply flows.
-// message-rules.mjs has already checked that the page may send the message.
+// message-rules.ts has already checked that the page may send the message.
 //
 // Each message is handled in three steps:
 //   1. look up details on the network, outside the vault queue (Glints submissions);
@@ -13,11 +13,46 @@ import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./pl
 import { readFlow, writeFlow } from "./apply-flow.ts";
 import { loadGlintsModalDetails, loadGlintsSubmissionDetails } from "./glints-capture.ts";
 import { fillCaptureMetadata, fillKalibrrCaptureLocation } from "./capture-lookups.ts";
+import type { Bytes } from "../vault/crypto.ts";
+import type { VaultRecord } from "../vault/storage.ts";
+import type { VaultData } from "../applications/types.ts";
+import type { SyncSummary, Trigger } from "../job-boards/platform-sync.ts";
+import type { RawObject, SourceRow } from "../job-boards/row-values.ts";
+import type { VaultSession } from "./vault-session.ts";
+import type { JobDetails } from "./platform-rows.ts";
+import type { FlowPayload } from "./apply-flow.ts";
+import type { GlintsLookup } from "./glints-capture.ts";
+import type { LocationLookup, MetadataLookup } from "./capture-lookups.ts";
+import type { PageSender } from "./message-rules.ts";
 
-const SKIPPED = { skipped: true };
+/** A message from a board page. Fields vary by type and come from the page, so each handler checks them. */
+export type PageMessage = Record<string, unknown> & { type: string; job?: RawObject };
+// After prepare(): Glints submissions carry the details found for them.
+type PreparedMessage = PageMessage & { details?: GlintsLookup["details"]; captureSessionId?: string };
+type MessageContext = {
+  message: PreparedMessage;
+  sender: PageSender;
+  platform: string;
+  session: VaultSession;
+  record: VaultRecord;
+  key: Bytes;
+  data: VaultData;
+};
+/** The reply to the page, plus lookups to run once the vault is saved (removed before replying). */
+type Reply = Record<string, unknown> & {
+  summary?: SyncSummary;
+  locationLookup?: LocationLookup;
+  metadataLookup?: MetadataLookup;
+};
+
+const SKIPPED: Reply = { skipped: true };
 const MAX_CACHED_INDEED_DETAILS = 100;
 
-export async function handlePageMessage(message, sender, platform) {
+export async function handlePageMessage(
+  message: PageMessage,
+  sender: PageSender,
+  platform: string,
+): Promise<Record<string, unknown>> {
   const prepared = await prepare(message, sender);
   const { locationLookup, metadataLookup, ...reply } = await serialize(() => handleInVault(prepared, sender, platform));
   if (locationLookup) await fillKalibrrCaptureLocation(sender, locationLookup).catch(() => {});
@@ -26,23 +61,23 @@ export async function handlePageMessage(message, sender, platform) {
 }
 
 // Glints pages only report ids or a title; the details come from the Glints API before saving.
-async function prepare(message, sender) {
-  const load = {
+async function prepare(message: PageMessage, sender: PageSender): Promise<PreparedMessage> {
+  const loaders: Partial<Record<string, (sender: PageSender, message: PageMessage) => Promise<GlintsLookup>>> = {
     APPLYTRACK_GLINTS_SUBMITTED: loadGlintsSubmissionDetails,
     APPLYTRACK_GLINTS_MODAL_CONFIRM: loadGlintsModalDetails,
-  }[message.type];
+  };
+  const load = loaders[message.type];
   if (!load) return message;
   const { details, sessionId } = await load(sender, message);
   return { ...message, details, captureSessionId: sessionId };
 }
 
-async function handleInVault(message, sender, platform) {
+async function handleInVault(message: PreparedMessage, sender: PageSender, platform: string): Promise<Reply> {
   if (!(await hasAccess(platform))) return SKIPPED;
   const session = await activeSession();
   if (!session) return SKIPPED;
-  const record = await readVault();
-  const { key, data } = await openData(record);
-  const context = { message, sender, platform, session, record, key, data };
+  const { record, key, data } = await openData(await readVault());
+  const context: MessageContext = { message, sender, platform, session, record, key, data };
   // Indeed details are cached even without auto-capture, so "Capture this job" can use them.
   if (message.type === "APPLYTRACK_INDEED_DETAILS") return rememberIndeedDetails(context);
   if (data.settings.autoCapture?.[platform] !== true) return SKIPPED;
@@ -50,7 +85,7 @@ async function handleInVault(message, sender, platform) {
   return handler ? handler(context) : SKIPPED;
 }
 
-const handlers = {
+const handlers: Record<string, (context: MessageContext) => Promise<Reply>> = {
   APPLYTRACK_CAPTURE: saveCapture,
   APPLYTRACK_GLINTS_SUBMITTED: saveGlintsDetails,
   APPLYTRACK_GLINTS_MODAL_CONFIRM: saveGlintsDetails,
@@ -61,22 +96,26 @@ const handlers = {
   APPLYTRACK_FLOW_READ: ({ key, session, platform, sender }) =>
     readFlow({ key, sessionId: session.id, platform, sender }),
   APPLYTRACK_FLOW_WRITE: ({ key, session, platform, sender, message }) =>
-    writeFlow({ key, sessionId: session.id, platform, sender, payload: message.payload }),
+    writeFlow({ key, sessionId: session.id, platform, sender, payload: message.payload as FlowPayload | undefined }),
 };
 
-async function saveRows({ record, key, data, platform }, rows, trigger = "auto") {
+async function saveRows(
+  { record, key, data, platform }: MessageContext,
+  rows: unknown,
+  trigger: Trigger = "auto",
+): Promise<{ ok: true; summary: SyncSummary }> {
   const summary = await savePlatformRows({ record, key, data }, platform, rows, trigger);
   return { ok: true, summary };
 }
 
 // A job captured from its page. JobStreet and Indeed pages often lack salary or employment type,
 // so those are looked up on the posting afterwards.
-async function saveCapture(context) {
+async function saveCapture(context: MessageContext): Promise<Reply> {
   const { message, data, platform, session } = context;
-  const rows = message.payload;
+  const rows = message.payload as SourceRow;
   const reply = await saveRows(context, rows, "capture");
   if ((platform !== "Indeed" && platform !== "JobStreet") || reply.summary.skipped) return reply;
-  const jobId = postingId(platform, rows.jobUrl);
+  const jobId = postingId(platform, rows.jobUrl as string);
   const item =
     jobId &&
     data.applications.find(
@@ -98,7 +137,7 @@ async function saveCapture(context) {
 
 // The details were looked up for this session in prepare(); a submission names its job, so the details
 // must be for that job, while a modal confirmation only needs details for some Glints job.
-async function saveGlintsDetails(context) {
+async function saveGlintsDetails(context: MessageContext): Promise<Reply> {
   const { message, platform, session } = context;
   const details = message.details;
   const jobId = postingId("Glints", details?.jobUrl);
@@ -116,7 +155,7 @@ async function saveGlintsDetails(context) {
 }
 
 // Kalibrr's submission message has no location; it is read from the posting afterwards.
-async function saveKalibrrSubmission(context) {
+async function saveKalibrrSubmission(context: MessageContext): Promise<Reply> {
   const { message, data, session } = context;
   const reply = await saveRows(context, { jobs: [message.job] });
   if (reply.summary.skipped || message.job?.location) return reply;
@@ -130,9 +169,9 @@ async function saveKalibrrSubmission(context) {
 }
 
 // Caches what an Indeed posting page shows, and fills gaps in the one captured application for it.
-async function rememberIndeedDetails({ message, record, key, data }) {
+async function rememberIndeedDetails({ message, record, key, data }: MessageContext): Promise<Reply> {
   if (typeof message.jobKey !== "string" || !/^[a-f0-9]{16}$/i.test(message.jobKey)) return SKIPPED;
-  const tidy = (value, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+  const tidy = (value: unknown, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
   const shown = {
     employmentType: tidy(message.employmentType),
     salary: tidy(message.salary),
@@ -148,7 +187,7 @@ async function rememberIndeedDetails({ message, record, key, data }) {
 }
 
 // Merges the details into the encrypted session cache, keeping the newest entries. Returns the merged entry.
-async function cacheIndeedDetails(key, id, shown) {
+async function cacheIndeedDetails(key: Bytes, id: string, shown: JobDetails): Promise<JobDetails> {
   const details = await readIndeedDetails(key);
   const previous = details[id];
   // Re-insert the entry so it counts as the newest when old entries are dropped.
@@ -164,7 +203,7 @@ async function cacheIndeedDetails(key, id, shown) {
 }
 
 // Fills empty fields of the single captured application for this posting. True when one changed.
-function fillCapturedIndeedJob(data, id, shown, cached) {
+function fillCapturedIndeedJob(data: VaultData, id: string, shown: JobDetails, cached: JobDetails): boolean {
   const matches = data.applications.filter(
     (item) =>
       item.platform === "Indeed" &&

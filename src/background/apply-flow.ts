@@ -10,7 +10,7 @@ import { postingId } from "../job-boards/platforms.ts";
 import type { PageSender } from "./message-rules.ts";
 
 /** What a board page stores for its flow. Only these fields are checked; the rest is the page's own. */
-type FlowPayload = Record<string, unknown> & { jobUrl?: unknown; expiresAt?: unknown; handoff?: unknown };
+export type FlowPayload = Record<string, unknown> & { jobUrl?: unknown; expiresAt?: unknown; handoff?: unknown };
 /** A flow as kept in chrome.storage.session, under flowKey(tabId). */
 type StoredFlow = { sessionId: string; platform: string; expiresAt: number; handoff?: boolean; payload: SealedData };
 type FlowRequest = { key: Bytes; sessionId: string; platform: string; sender: PageSender };
