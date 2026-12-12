@@ -3,11 +3,11 @@ import { decryptVault } from "../vault/crypto.mjs";
 import { applyPlatformRows } from "../job-boards/platform-sync.mjs";
 import { jobStreetSalaryLabel } from "../job-boards/jobstreet-posting.mjs";
 import { postingId } from "../job-boards/platforms.mjs";
-import { saveData } from "./vault-session.mjs";
+import { INDEED_DETAILS, saveData } from "./vault-session.mjs";
 
 // Indeed posting details seen in this session, keyed by job key. Stored encrypted with the session key.
 export async function readIndeedDetails(key) {
-  const cached = (await chrome.storage.session.get("indeedDetails")).indeedDetails;
+  const cached = (await chrome.storage.session.get(INDEED_DETAILS))[INDEED_DETAILS];
   return cached ? decryptVault(key, cached) : {};
 }
 

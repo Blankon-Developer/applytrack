@@ -10,14 +10,12 @@
 } from "../vault/crypto.mjs";
 import { deleteVault, readVault, writeVault } from "../vault/storage.mjs";
 import {
-  activeSession,
   lock,
   LOCK_ALARM,
   openData,
   PASSWORD,
   RECOVERY,
   remember,
-  saveData,
   serialize,
   sessionKey,
   stateChanged,
@@ -26,11 +24,11 @@ import {
   writeData,
 } from "./vault-session.mjs";
 import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
-import { fillMissingJobDetails, readIndeedDetails, savePlatformRows } from "./platform-rows.mjs";
-import { loadGlintsModalDetails, loadGlintsSubmissionDetails, readGlintsCaptureDetails } from "./glints-capture.mjs";
-import { forgetFlow, readFlow, writeFlow } from "./apply-flow.mjs";
+import { fillMissingJobDetails, readIndeedDetails } from "./platform-rows.mjs";
+import { readGlintsCaptureDetails } from "./glints-capture.mjs";
+import { forgetFlow } from "./apply-flow.mjs";
 import { acceptsPageMessage } from "./message-rules.mjs";
-import { fillCaptureMetadata, fillKalibrrCaptureLocation } from "./capture-lookups.mjs";
+import { handlePageMessage } from "./page-messages.mjs";
 import { forgetRevokedSyncs, pendingSyncKeys, retryActiveBoard, retryBoardSync, syncBoard } from "./board-sync.mjs";
 import {
   emptyData,
@@ -81,123 +79,6 @@ async function capture(tabId) {
   } catch {
     return draft;
   }
-}
-
-async function platformMessage(message, sender, platform) {
-  if (!(await hasAccess(platform))) return { skipped: true };
-  const current = await activeSession();
-  if (!current) return { skipped: true };
-  const record = await readVault();
-  const { key, data } = await openData(record);
-  if (message.type === "APPLYTRACK_INDEED_DETAILS") {
-    if (typeof message.jobKey !== "string" || !/^[a-f0-9]{16}$/i.test(message.jobKey)) return { skipped: true };
-    const tidy = (value, max = 100) => (typeof value === "string" ? value.trim().slice(0, max) : "");
-    const employmentType = tidy(message.employmentType);
-    const salary = tidy(message.salary);
-    const location = tidy(message.location, 200);
-    if (!employmentType && !salary && !location) return { skipped: true };
-    const details = await readIndeedDetails(key);
-    const id = message.jobKey.toLowerCase();
-    const previous = details[id];
-    delete details[id];
-    details[id] = {
-      employmentType: employmentType || previous?.employmentType,
-      salary: salary || previous?.salary,
-      location: location || previous?.location,
-    };
-    await chrome.storage.session.set({
-      indeedDetails: await encryptVault(key, Object.fromEntries(Object.entries(details).slice(-100))),
-    });
-    if (data.settings.autoCapture?.Indeed === true) {
-      const matches = data.applications.filter(
-        (item) =>
-          item.platform === "Indeed" &&
-          ["EXTENSION", "IMPORT"].includes(item.source) &&
-          (postingId("Indeed", item.jobUrl) || item.externalId) === id,
-      );
-      const [item] = matches;
-      if (
-        matches.length === 1 &&
-        ((!item.salary && salary) || (!item.employmentType && employmentType) || (!item.location && location))
-      ) {
-        Object.assign(item, fillMissingJobDetails(item, details[id]), { updatedAt: new Date().toISOString() });
-        await saveData(record, key, data);
-      }
-    }
-    return { ok: true };
-  }
-  if (data.settings.autoCapture?.[platform] !== true) return { skipped: true };
-  const { type } = message;
-  if (type === "APPLYTRACK_GLINTS_SUBMITTED" || type === "APPLYTRACK_GLINTS_MODAL_CONFIRM") {
-    const details = message.details;
-    const jobId = postingId("Glints", details?.jobUrl);
-    // A submission names its job, so the details must be for that job; a modal confirmation does not.
-    const rightJob = type === "APPLYTRACK_GLINTS_SUBMITTED" ? jobId === message.jobId : Boolean(jobId);
-    if (
-      platform !== "Glints" ||
-      message.captureSessionId !== current.id ||
-      !rightJob ||
-      details?.platform !== "Glints" ||
-      !details.jobTitle ||
-      !details.companyName
-    )
-      return { skipped: true };
-    const summary = await savePlatformRows(record, key, data, platform, details, "capture");
-    return { ok: true, summary };
-  }
-  if (type === "APPLYTRACK_FLOW_READ") return readFlow({ key, sessionId: current.id, platform, sender });
-  if (type === "APPLYTRACK_FLOW_WRITE") {
-    return writeFlow({ key, sessionId: current.id, platform, sender, payload: message.payload });
-  }
-
-  let rows;
-  let trigger = "auto";
-  if (type === "APPLYTRACK_CAPTURE") {
-    rows = message.payload;
-    trigger = "capture";
-  } else if (type === "APPLYTRACK_KALIBRR_SUBMITTED") {
-    rows = { jobs: [message.job] };
-  } else if (type === "APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL") {
-    rows = { jobs: [message.job], stage: "applied" };
-  } else if (type === "APPLYTRACK_INDEED_STATUS") {
-    rows = { jobs: [message.job] };
-  }
-  if (!rows) return { skipped: true };
-  const summary = await savePlatformRows(record, key, data, platform, rows, trigger);
-  if ((platform === "Indeed" || platform === "JobStreet") && trigger === "capture" && !summary.skipped) {
-    const jobId = postingId(platform, rows.jobUrl);
-    const item =
-      jobId &&
-      data.applications.find(
-        (application) => application.platform === platform && postingId(platform, application.jobUrl) === jobId,
-      );
-    if (item && (!item.salary || !item.employmentType || (platform === "JobStreet" && !item.location))) {
-      return {
-        ok: true,
-        summary,
-        metadataLookup: {
-          platform,
-          jobId,
-          applicationId: item.id,
-          sessionId: current.id,
-          needsSalary: !item.salary,
-          needsType: !item.employmentType,
-        },
-      };
-    }
-  }
-  if (type === "APPLYTRACK_KALIBRR_SUBMITTED" && !summary.skipped && !message.job?.location) {
-    const jobId = String(message.job?.id ?? "");
-    if (/^\d{1,24}$/.test(jobId)) {
-      const application = data.applications.find(
-        (item) => item.platform === "Kalibrr" && postingId("Kalibrr", item.jobUrl) === jobId,
-      );
-      if (application && !application.location) {
-        return { ok: true, summary, locationLookup: { jobId, applicationId: application.id, sessionId: current.id } };
-      }
-    }
-  }
-  return { ok: true, summary };
 }
 
 async function handle({ action, input = {} }, sender) {
@@ -467,27 +348,6 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     return;
   }
   if (!acceptsPageMessage(message.type, { platform, url: sender.url })) return;
-  const prepare =
-    message.type === "APPLYTRACK_GLINTS_SUBMITTED"
-      ? loadGlintsSubmissionDetails(sender, message).then(({ details, sessionId }) => ({
-          ...message,
-          details,
-          captureSessionId: sessionId,
-        }))
-      : message.type === "APPLYTRACK_GLINTS_MODAL_CONFIRM"
-        ? loadGlintsModalDetails(sender, message).then(({ details, sessionId }) => ({
-            ...message,
-            details,
-            captureSessionId: sessionId,
-          }))
-        : Promise.resolve(message);
-  prepare
-    .then((prepared) => serialize(() => platformMessage(prepared, sender, platform)))
-    .then(async ({ locationLookup, metadataLookup, ...reply }) => {
-      if (locationLookup) await fillKalibrrCaptureLocation(sender, locationLookup).catch(() => {});
-      if (metadataLookup) await fillCaptureMetadata(metadataLookup).catch(() => {});
-      return reply;
-    })
-    .then(respond, failure);
+  handlePageMessage(message, sender, platform).then(respond, failure);
   return true;
 });

@@ -8,6 +8,8 @@ import { FLOW_PREFIX } from "./apply-flow.mjs";
 const SESSION = "vaultSession";
 export const UNLOCK_THROTTLE = "unlockThrottle";
 export const LOCK_ALARM = "vault-lock";
+// Indeed posting details seen during this session; cleared on lock like the key.
+export const INDEED_DETAILS = "indeedDetails";
 // Purposes bound into each wrapped key, so a password envelope cannot be used as a recovery envelope.
 export const PASSWORD = "applytrack-password-v1";
 export const RECOVERY = "applytrack-recovery-v1";
@@ -29,7 +31,7 @@ export function stateChanged(kind) {
 // Forgets the key and everything else that must not outlive the unlocked session.
 export async function lock() {
   const transient = Object.keys(await chrome.storage.session.get(null)).filter((key) => key.startsWith(FLOW_PREFIX));
-  await chrome.storage.session.remove([SESSION, "indeedDetails", ...transient]);
+  await chrome.storage.session.remove([SESSION, INDEED_DETAILS, ...transient]);
   await chrome.alarms.clear(LOCK_ALARM);
   stateChanged("lock");
 }
