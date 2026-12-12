@@ -6,7 +6,7 @@ import { glintsRows, readGlintsHistory } from "./glints.mjs";
 import { indeedRows, readIndeedHistory } from "./indeed.ts";
 import { jobStreetRows, readJobStreetHistory } from "./jobstreet.ts";
 import { kalibrrRows, readKalibrrHistory } from "./kalibrr.ts";
-import { linkedInRows, readLinkedInHistory } from "./linkedin.mjs";
+import { linkedInRows, readLinkedInHistory } from "./linkedin.ts";
 
 export const boardHistories = {
   Glints: {

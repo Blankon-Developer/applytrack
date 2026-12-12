@@ -1,12 +1,34 @@
 // Reading LinkedIn application history from the signed-in Job Tracker.
 import { linkedInStage } from "../platforms.ts";
 import { scriptResult } from "./page-script.ts";
+import type { RawObject, SourceRow } from "../row-values.ts";
 
-const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+type Stage = "applied" | "clicked_apply";
+
+/** A job on a Job Tracker list, as the injected reader reports it. */
+export type TrackerJob = {
+  id: string;
+  jobTitle: string;
+  companyName: string;
+  location: string;
+  appliedAt?: string;
+  appliedAtApproximate?: boolean;
+};
+
+/** The part of a React fiber the reader walks to find a job's link. */
+type Fiber = {
+  return?: Fiber;
+  memoizedProps?: {
+    viewTrackingSpecs?: { viewName?: string };
+    triggers?: { action?: { actions?: { value?: { content?: { url?: { urlValue?: { url?: unknown } } } } }[] } }[];
+  };
+};
+
+const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 // Reads the Applied or Clicked Apply list of LinkedIn's Job Tracker, opening it in a background tab
 // unless the given tab already shows it.
-export async function readLinkedInHistory(tab) {
+export async function readLinkedInHistory(tab: chrome.tabs.Tab): Promise<{ stage: Stage; jobs: TrackerJob[] }> {
   const stage = linkedInStage(tab.url) ?? "applied";
   const ownTab = !linkedInStage(tab.url);
   const tracker = ownTab
@@ -19,7 +41,7 @@ export async function readLinkedInHistory(tab) {
   try {
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
-      const current = await chrome.tabs.get(tracker.id);
+      const current = await chrome.tabs.get(tracker.id!);
       if (current.status === "complete" && linkedInStage(current.url) === stage) {
         const jobs = await scriptResult(tracker, readLinkedInTrackerJobs, [stage]);
         if (Array.isArray(jobs)) return { stage, jobs };
@@ -33,43 +55,44 @@ export async function readLinkedInHistory(tab) {
     }
     throw new Error("Sign in to LinkedIn and open the Applied or Clicked Apply list in Job Tracker.");
   } finally {
-    if (ownTab) await chrome.tabs.remove(tracker.id).catch(() => {});
+    if (ownTab) await chrome.tabs.remove(tracker.id!).catch(() => {});
   }
 }
 
 // Injected into the Job Tracker tab, so it must not use anything outside its own body.
-export function readLinkedInTrackerJobs(stage) {
+// Returns the jobs, [] for a list that says it is empty, or null while the list has not loaded.
+export function readLinkedInTrackerJobs(stage: Stage): TrackerJob[] | null {
   if (!/^\/jobs-tracker\/?$/.test(location.pathname) || new URLSearchParams(location.search).get("stage") !== stage)
     return null;
 
-  const root = document.querySelector("main, [role='main']") ?? document.body;
+  const root = document.querySelector<HTMLElement>("main, [role='main']") ?? document.body;
   const jobLinkSelector = "a[href*='/jobs/view/']";
-  const jobs = new Map();
-  const linesOf = (element) =>
+  const jobs = new Map<string, TrackerJob>();
+  const linesOf = (element: HTMLElement) =>
     (element.innerText ?? "")
       .split(/\r?\n/)
       .map((line) => line.trim().replace(/\s+/g, " "))
       .filter(Boolean);
-  function readAppliedAt(row, titleIndex) {
+  function readAppliedAt(row: HTMLElement, titleIndex: number): Pick<TrackerJob, "appliedAt" | "appliedAtApproximate"> {
     if (stage !== "applied") return {};
     for (const time of row.querySelectorAll("time[datetime]")) {
-      const container = time.closest("div, li, td");
+      const container = time.closest<HTMLElement>("div, li, td");
       const label = container?.innerText?.trim() ?? "";
-      if (!/^(?:applied|dilamar)\b/i.test(label) || container.querySelector("time[datetime]") !== time) continue;
-      const raw = time.getAttribute("datetime");
+      if (!/^(?:applied|dilamar)\b/i.test(label) || container!.querySelector("time[datetime]") !== time) continue;
+      const raw = time.getAttribute("datetime")!;
       if (!/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(raw)) continue;
       const timestamp = Date.parse(raw.length === 10 ? raw + "T12:00:00" : raw);
       if (Number.isFinite(timestamp)) return { appliedAt: new Date(timestamp).toISOString() };
     }
     const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-    const aliases = { mei: "may", agu: "aug", ags: "aug", okt: "oct", des: "dec" };
+    const aliases: Record<string, string> = { mei: "may", agu: "aug", ags: "aug", okt: "oct", des: "dec" };
     for (const line of linesOf(row).slice(titleIndex + 1)) {
       const label = line.match(/^(?:applied|dilamar)(?:\s+(?:on|pada))?[\s:·]+([^(]+?)(?:\s*\(.*)?$/i)?.[1]?.trim();
       if (!label) continue;
       const relative = label.match(/^(\d+)\s*([a-z]+)\s+(?:yang lalu|ago)$/i);
       if (relative) {
         const indonesian = /\byang lalu$/i.test(label);
-        const units = {
+        const units: Record<string, number> = {
           m: 1,
           min: 1,
           mins: 1,
@@ -123,7 +146,7 @@ export function readLinkedInTrackerJobs(stage) {
     }
     return {};
   }
-  function postingId(href) {
+  function postingId(href: unknown): string | undefined {
     if (typeof href !== "string") return;
     try {
       const url = new URL(href, location.origin);
@@ -133,19 +156,27 @@ export function readLinkedInTrackerJobs(stage) {
     } catch {
       // Ignore malformed links.
     }
+    return undefined;
   }
-  function addJob(element, id, title) {
-    const cleanTitle = (value) => value?.replace(/\s*\((?:pekerjaan terverifikasi|verified job)\)\s*$/i, "").trim();
+  function addJob(element: HTMLElement, id: string | undefined, title?: string) {
+    const cleanTitle = (value: string | undefined) =>
+      value?.replace(/\s*\((?:pekerjaan terverifikasi|verified job)\)\s*$/i, "").trim();
     const jobTitle = cleanTitle(title ?? linesOf(element)[0]);
     if (!id || !jobTitle || jobs.has(id)) return;
 
     const cell = element.closest("td, [role='cell'], [role='gridcell']");
-    let companyLine;
-    let jobLocation;
-    let applied = {};
-    for (let node = element, depth = 0; node && node !== root && depth < 6; node = node.parentElement, depth++) {
+    let companyLine: string | undefined;
+    let jobLocation: string | undefined;
+    let applied: ReturnType<typeof readAppliedAt> = {};
+    for (
+      let node: HTMLElement | null = element, depth = 0;
+      node && node !== root && depth < 6;
+      node = node.parentElement, depth++
+    ) {
       const postingIds = new Set(
-        [...node.querySelectorAll(jobLinkSelector)].map((link) => postingId(link.href)).filter(Boolean),
+        [...node.querySelectorAll<HTMLAnchorElement>(jobLinkSelector)]
+          .map((link) => postingId(link.href))
+          .filter(Boolean),
       );
       if (postingIds.size > 1) break;
       const lines = linesOf(node);
@@ -156,13 +187,13 @@ export function readLinkedInTrackerJobs(stage) {
       if (next && !/^(?:posted|diposting|dibagikan|applied|dilamar|add (?:a )?note|tambahkan catatan)\b/i.test(next)) {
         companyLine ||= next;
       }
-      const locationField = node.querySelector('[data-test-job-location], [data-testid="job-location"]');
+      const locationField = node.querySelector<HTMLElement>('[data-test-job-location], [data-testid="job-location"]');
       if (locationField?.getClientRects().length) jobLocation ||= linesOf(locationField).join(", ");
       if (node === cell) break;
     }
     if (!companyLine) return;
     const [companyName, ...place] = companyLine.split(/\s*[·•]\s*/);
-    if (!companyName || cleanTitle(companyName).toLowerCase() === jobTitle.toLowerCase()) return;
+    if (!companyName || cleanTitle(companyName)!.toLowerCase() === jobTitle.toLowerCase()) return;
     jobs.set(id, {
       id,
       jobTitle: jobTitle.slice(0, 200),
@@ -171,15 +202,18 @@ export function readLinkedInTrackerJobs(stage) {
       ...applied,
     });
   }
-  const jobLinks = [...root.querySelectorAll(jobLinkSelector)].filter((link) => link.getClientRects().length);
+  const jobLinks = [...root.querySelectorAll<HTMLAnchorElement>(jobLinkSelector)].filter(
+    (link) => link.getClientRects().length,
+  );
   for (const link of jobLinks) addJob(link, postingId(link.href));
 
   // The tracker can render job details with a navigation action instead of an
   // href. Read the destination already bound to the rendered title.
-  for (const paragraph of root.querySelectorAll("p")) {
+  for (const paragraph of root.querySelectorAll<HTMLElement>("p")) {
     const fiberKey = Object.keys(paragraph).find((key) => key.startsWith("__reactFiber$"));
     if (!fiberKey || !paragraph.getClientRects().length) continue;
-    for (let fiber = paragraph[fiberKey], depth = 0; fiber && depth < 20; fiber = fiber.return, depth++) {
+    const fiberOf = paragraph as unknown as Record<string, Fiber | undefined>;
+    for (let fiber = fiberOf[fiberKey], depth = 0; fiber && depth < 20; fiber = fiber.return, depth++) {
       const props = fiber.memoizedProps;
       if (props?.viewTrackingSpecs?.viewName !== "opportunity-tracker-job-details" || !Array.isArray(props.triggers))
         continue;
@@ -187,7 +221,9 @@ export function readLinkedInTrackerJobs(stage) {
         for (const action of trigger.action?.actions ?? []) {
           const id = postingId(action.value?.content?.url?.urlValue?.url);
           if (id) {
-            const visibleText = paragraph.querySelector(":scope > [aria-hidden='true']")?.innerText?.trim();
+            const visibleText = paragraph
+              .querySelector<HTMLElement>(":scope > [aria-hidden='true']")
+              ?.innerText?.trim();
             addJob(paragraph, id, visibleText || undefined);
           }
         }
@@ -206,17 +242,17 @@ export function readLinkedInTrackerJobs(stage) {
 }
 
 // Turns the jobs read from one Job Tracker list into rows for the sync.
-export function linkedInRows(payload) {
-  if (!["applied", "clicked_apply"].includes(payload.stage)) return [];
+export function linkedInRows(payload: { stage: unknown; jobs: RawObject[] }): SourceRow[] {
+  if (payload.stage !== "applied" && payload.stage !== "clicked_apply") return [];
   return payload.jobs.flatMap((job) => {
-    if (!/^\d{1,24}$/.test(job?.id ?? "")) return [];
+    if (!/^\d{1,24}$/.test(String(job?.id ?? ""))) return [];
     return [
       {
         jobTitle: job.jobTitle,
         companyName: job.companyName,
         location: job.location,
         externalId: String(job.id),
-        jobUrl: "https://www.linkedin.com/jobs/view/" + job.id + "/",
+        jobUrl: "https://www.linkedin.com/jobs/view/" + String(job.id) + "/",
         appliedAt: payload.stage === "applied" ? job.appliedAt : undefined,
         appliedAtApproximate: payload.stage === "applied" && job.appliedAtApproximate === true,
         status: payload.stage === "clicked_apply" ? "CLICKED_APPLY" : "APPLIED",
