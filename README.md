@@ -87,15 +87,16 @@ Record user-facing changes under the new version in [CHANGELOG.md](CHANGELOG.md)
 | Command | Result |
 | --- | --- |
 | `npm run build` | Builds the standalone extension in `dist/` |
-| `npm test` | Runs platform parsing, sync, and deduplication tests |
+| `npm test` | Runs the unit tests: service worker messages and vault, platform parsing, sync, and deduplication |
 | `npm run lint` | Runs ESLint over the source and tests |
 | `npm run typecheck` | Checks TypeScript |
+| `npm run format` | Formats the code with Prettier (`npm run format:check` only checks it) |
 | `npm run test:chromium -- "<path-to-chromium>" --platform-fixtures` | Tests the built extension and the five job boards with simulated pages and responses |
 | `npm run package` | Builds and writes `out/applytrack-local-<version>.zip` with `manifest.json` at the root |
 
 Use a Chromium build that supports loading unpacked extensions from the command line. Add `--upgrade-from="<older-extension-folder>"` to the Chromium test to seed a temporary browser profile with the older package and verify that the new package can open its vault.
 
-Chrome entry points and assets live under `src/`. The service worker coordinates the vault and job board integrations. The popup, dashboard, and setup pages live under `src/ui/`. The build bundles the dashboard and platform parsers, copies the Chrome assets, and uses the version in `src/manifest.json` and `package.json`.
+Chrome entry points and assets live under `src/`. The service worker coordinates the vault and job board integrations. The popup, dashboard, and setup pages live under `src/ui/`. The build bundles the service worker, the pages and the main content scripts, copies the other Chrome assets, and uses the version in `src/manifest.json` and `package.json`. To support another job board, follow [Adding a job board](docs/adding-a-job-board.md).
 
 [Privacy policy](PRIVACY-LOCAL.md)
 
