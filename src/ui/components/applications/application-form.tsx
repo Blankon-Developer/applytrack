@@ -15,14 +15,42 @@ function toDateInput(d: Date | string | null | undefined) {
   return local.toISOString().slice(0, 10);
 }
 
+function valueOr<K extends keyof Application>(application: Application | undefined, key: K, fallback: string) {
+  return application?.[key] ?? fallback;
+}
+
+/** Field values for the form: the application's when editing, defaults when adding. */
+function initialValues(application: Application | undefined) {
+  return {
+    jobTitle: valueOr(application, "jobTitle", ""),
+    companyName: valueOr(application, "companyName", ""),
+    platform: valueOr(application, "platform", "JobStreet"),
+    location: valueOr(application, "location", ""),
+    employmentType: valueOr(application, "employmentType", ""),
+    salary: valueOr(application, "salary", ""),
+    // An unknown date stays empty rather than showing today.
+    appliedAt:
+      application && "appliedAtUnknown" in application && application.appliedAtUnknown === true
+        ? ""
+        : toDateInput(application?.appliedAt),
+    status: valueOr(application, "status", "APPLIED"),
+    jobUrl: valueOr(application, "jobUrl", ""),
+    notes: valueOr(application, "notes", ""),
+  };
+}
+
 export function ApplicationForm({ mode, application }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
-  const initialAppliedDate =
-    application && "appliedAtUnknown" in application && application.appliedAtUnknown === true
-      ? ""
-      : toDateInput(application?.appliedAt);
+  const initial = initialValues(application);
+  const initialAppliedDate = initial.appliedAt;
+  // Keep a value from a board that is not in the fixed list selectable.
+  const customEmploymentType = EMPLOYMENT_TYPES.some((type) => type === initial.employmentType)
+    ? ""
+    : initial.employmentType;
+
+  const submitLabel = mode === "create" ? "Add Application" : "Save changes";
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -72,7 +100,7 @@ export function ApplicationForm({ mode, application }: Props) {
           <input
             name="jobTitle"
             className="input"
-            defaultValue={application?.jobTitle ?? ""}
+            defaultValue={initial.jobTitle}
             placeholder="Data Analyst"
             required
           />
@@ -81,13 +109,13 @@ export function ApplicationForm({ mode, application }: Props) {
           <input
             name="companyName"
             className="input"
-            defaultValue={application?.companyName ?? ""}
+            defaultValue={initial.companyName}
             placeholder="PT ABC Corp"
             required
           />
         </Field>
         <Field label="Platform *">
-          <select name="platform" className="input" defaultValue={application?.platform ?? "JobStreet"}>
+          <select name="platform" className="input" defaultValue={initial.platform}>
             {PLATFORMS.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -96,14 +124,12 @@ export function ApplicationForm({ mode, application }: Props) {
           </select>
         </Field>
         <Field label="Location">
-          <input name="location" className="input" defaultValue={application?.location ?? ""} placeholder="Jakarta" />
+          <input name="location" className="input" defaultValue={initial.location} placeholder="Jakarta" />
         </Field>
         <Field label="Employment type">
-          <select name="employmentType" className="input" defaultValue={application?.employmentType ?? ""}>
+          <select name="employmentType" className="input" defaultValue={initial.employmentType}>
             <option value="">—</option>
-            {application?.employmentType && !EMPLOYMENT_TYPES.some((type) => type === application.employmentType) && (
-              <option value={application.employmentType}>{application.employmentType}</option>
-            )}
+            {customEmploymentType && <option value={customEmploymentType}>{customEmploymentType}</option>}
             {EMPLOYMENT_TYPES.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -112,23 +138,13 @@ export function ApplicationForm({ mode, application }: Props) {
           </select>
         </Field>
         <Field label="Salary (optional)">
-          <input
-            name="salary"
-            className="input"
-            defaultValue={application?.salary ?? ""}
-            placeholder="IDR 10-15M / month"
-          />
+          <input name="salary" className="input" defaultValue={initial.salary} placeholder="IDR 10-15M / month" />
         </Field>
         <Field label="Applied date">
           <input type="date" name="appliedAt" className="input" defaultValue={initialAppliedDate} />
         </Field>
         <Field label="Status">
-          <select
-            name="status"
-            className="input"
-            defaultValue={application?.status ?? "APPLIED"}
-            disabled={mode === "edit"}
-          >
+          <select name="status" className="input" defaultValue={initial.status} disabled={mode === "edit"}>
             {Object.entries(STATUS_LABEL).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -147,7 +163,7 @@ export function ApplicationForm({ mode, application }: Props) {
         <input
           name="jobUrl"
           className="input"
-          defaultValue={application?.jobUrl ?? ""}
+          defaultValue={initial.jobUrl}
           placeholder="https://www.jobstreet.co.id/job/..."
         />
       </Field>
@@ -156,7 +172,7 @@ export function ApplicationForm({ mode, application }: Props) {
         <textarea
           name="notes"
           className="input min-h-[96px] resize-y"
-          defaultValue={application?.notes ?? ""}
+          defaultValue={initial.notes}
           placeholder="Recruiter contact, referral, next steps…"
         />
       </Field>
@@ -166,7 +182,7 @@ export function ApplicationForm({ mode, application }: Props) {
           Cancel
         </button>
         <button type="submit" className="btn-primary" disabled={saving}>
-          {saving ? "Saving…" : mode === "create" ? "Add Application" : "Save changes"}
+          {saving ? "Saving…" : submitLabel}
         </button>
       </div>
     </form>
