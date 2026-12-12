@@ -25,6 +25,7 @@ import {
   UNLOCK_THROTTLE,
   writeData,
 } from "./vault-session.mjs";
+import { refreshReminders, REMINDER_ALARM } from "./reminder-alerts.mjs";
 import {
   emptyData,
   importExcelApplications,
@@ -57,7 +58,6 @@ import {
   reconcileScripts,
 } from "../job-boards/platforms.mjs";
 
-const REMINDER_ALARM = "check-reminders";
 const trustedPages = ["dashboard.html", "popup.html", "vault.html", "capture-panel.html"];
 const boardSyncs = new Map();
 const pendingSyncKey = (platform) => "pending-sync:" + platform;
@@ -65,29 +65,6 @@ const pendingSyncKey = (platform) => "pending-sync:" + platform;
 async function importData(input) {
   if (input.backup?.format === "applytrack-legacy") return validateData(input.backup, true);
   return validateData(await openBackup(input.passphrase, input.backup));
-}
-
-async function checkReminders() {
-  const record = await readVault();
-  const key = record && (await sessionKey());
-  if (!key) return;
-  const data = await decryptVault(key, record.payload);
-  if (!data.settings.notifications) return;
-  const due = data.reminders.filter((item) => !item.done && Date.parse(item.dueAt) <= Date.now());
-  const notified = new Set((await chrome.storage.session.get("notified"))?.notified ?? []);
-  if (due.some((item) => !notified.has(item.id))) {
-    await chrome.notifications.create("applytrack-reminders", {
-      type: "basic",
-      iconUrl: "icons/icon128.png",
-      title: "ApplyTrack reminders",
-      message: "You have a follow-up due. Open ApplyTrack to view it.",
-    });
-    await chrome.storage.session.set({ notified: due.map(({ id }) => id) });
-  }
-}
-
-function refreshReminders() {
-  void serialize(checkReminders).catch(() => {});
 }
 
 async function capture(tabId) {
