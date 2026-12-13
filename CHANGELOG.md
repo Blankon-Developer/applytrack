@@ -2,7 +2,7 @@
 
 This file records user-facing changes to Onward (formerly ApplyTrack Local). Ready-to-install ZIP packages are available on [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases).
 
-## [2.0.0](https://github.com/Blankon-Developer/applytrack/releases/tag/v2.0.0)
+## [2.0.0](https://github.com/Blankon-Developer/onward/releases/tag/v2.0.0)
 
 ### Changed
 
