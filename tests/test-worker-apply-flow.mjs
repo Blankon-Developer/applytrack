@@ -24,8 +24,8 @@ async function enableAutoCapture(platform) {
 
 const jobUrl = "https://id.jobstreet.com/id/job/123";
 const inAnHour = () => Date.now() + 60 * 60_000;
-const write = (sender, payload) => worker.send({ type: "APPLYTRACK_FLOW_WRITE", payload }, sender);
-const read = (sender) => worker.send({ type: "APPLYTRACK_FLOW_READ" }, sender);
+const write = (sender, payload) => worker.send({ type: "ONWARD_FLOW_WRITE", payload }, sender);
+const read = (sender) => worker.send({ type: "ONWARD_FLOW_READ" }, sender);
 
 test("a tab can store, read and clear its own apply flow", async () => {
   await setUpVault(worker);
@@ -128,7 +128,7 @@ test("a Glints submission is confirmed from the page when the API does not answe
     assert.equal(args[0], jobId);
     return [{ result: details }];
   };
-  const message = { type: "APPLYTRACK_GLINTS_SUBMITTED", jobId, applicationId, appliedAt: new Date().toISOString() };
+  const message = { type: "ONWARD_GLINTS_SUBMITTED", jobId, applicationId, appliedAt: new Date().toISOString() };
   const reply = await worker.send(message, worker.pageSender(recommended));
   assert.equal(reply.summary.created, 1);
   assert.equal((await worker.request("read")).applications[0].jobTitle, "Engineer");
@@ -154,7 +154,7 @@ test("a Glints apply modal confirmation is matched to the latest application in 
     }
     return new Response("", { status: 404 });
   };
-  const message = { type: "APPLYTRACK_GLINTS_MODAL_CONFIRM", jobTitle: "Engineer", companyName: "Example", observedAt };
+  const message = { type: "ONWARD_GLINTS_MODAL_CONFIRM", jobTitle: "Engineer", companyName: "Example", observedAt };
   const reply = await worker.send(message, worker.pageSender(recommended));
   assert.equal(reply.summary?.created, 1, JSON.stringify(reply));
 

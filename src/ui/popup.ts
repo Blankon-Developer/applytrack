@@ -8,8 +8,8 @@ import type { SyncResult } from "../background/board-sync.ts";
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const button = (id: string) => $<HTMLButtonElement>(id);
 const field = (id: string) => $<HTMLInputElement>(id);
-const themeKey = "applytrack-theme";
-const clearKey = "applytrack-popup-clear";
+const themeKey = "onward-theme";
+const clearKey = "onward-popup-clear";
 let tab: chrome.tabs.Tab | undefined;
 let platform: PlatformName | undefined;
 let configured = false;
@@ -100,7 +100,7 @@ async function renderActivity() {
   $("clearActivity").hidden = true;
   field("autoCaptureToggle").checked = false;
   if (!unlocked) {
-    list.append(entry("Unlock ApplyTrack to see activity.", ""));
+    list.append(entry("Unlock Onward to see activity.", ""));
     return;
   }
   const data = await request<VaultData>("read");
@@ -165,7 +165,7 @@ bind("authPasswordToggle", "click", () => showLoginPassword(field("authPassword"
 bind("authLogout", "click", async () => {
   await request("lock");
   await render();
-  status("ApplyTrack is locked.");
+  status("Onward is locked.");
 });
 bind("passwordForm", "submit", async (event) => {
   event.preventDefault();
@@ -173,7 +173,7 @@ bind("passwordForm", "submit", async (event) => {
   field("authPassword").value = "";
   showLoginPassword(false);
   await render();
-  status("ApplyTrack is unlocked.", "ok");
+  status("Onward is unlocked.", "ok");
 });
 bind("autoCaptureToggle", "change", async (event) => {
   const toggle = event.target as HTMLInputElement;
@@ -198,7 +198,7 @@ bind("sync", "click", async () => {
     status("Syncing " + platform + "…");
     const summary = await request<SyncResult>("sync-board", { platform, tabId: tab!.id, retryOnVisit: true });
     if ("pending" in summary) {
-      status(summary.reason + " Sync will retry when you return to this job board with ApplyTrack unlocked.");
+      status(summary.reason + " Sync will retry when you return to this job board with Onward unlocked.");
       return;
     }
     await render();

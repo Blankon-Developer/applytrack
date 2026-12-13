@@ -63,8 +63,8 @@ export async function handlePageMessage(
 // Glints pages only report ids or a title; the details come from the Glints API before saving.
 async function prepare(message: PageMessage, sender: PageSender): Promise<PreparedMessage> {
   const loaders: Partial<Record<string, (sender: PageSender, message: PageMessage) => Promise<GlintsLookup>>> = {
-    APPLYTRACK_GLINTS_SUBMITTED: loadGlintsSubmissionDetails,
-    APPLYTRACK_GLINTS_MODAL_CONFIRM: loadGlintsModalDetails,
+    ONWARD_GLINTS_SUBMITTED: loadGlintsSubmissionDetails,
+    ONWARD_GLINTS_MODAL_CONFIRM: loadGlintsModalDetails,
   };
   const load = loaders[message.type];
   if (!load) return message;
@@ -79,23 +79,21 @@ async function handleInVault(message: PreparedMessage, sender: PageSender, platf
   const { record, key, data } = await openData(await readVault());
   const context: MessageContext = { message, sender, platform, session, record, key, data };
   // Indeed details are cached even without auto-capture, so "Capture this job" can use them.
-  if (message.type === "APPLYTRACK_INDEED_DETAILS") return rememberIndeedDetails(context);
+  if (message.type === "ONWARD_INDEED_DETAILS") return rememberIndeedDetails(context);
   if (data.settings.autoCapture?.[platform] !== true) return SKIPPED;
   const handler = handlers[message.type];
   return handler ? handler(context) : SKIPPED;
 }
 
 const handlers: Record<string, (context: MessageContext) => Promise<Reply>> = {
-  APPLYTRACK_CAPTURE: saveCapture,
-  APPLYTRACK_GLINTS_SUBMITTED: saveGlintsDetails,
-  APPLYTRACK_GLINTS_MODAL_CONFIRM: saveGlintsDetails,
-  APPLYTRACK_KALIBRR_SUBMITTED: saveKalibrrSubmission,
-  APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL: (context) =>
-    saveRows(context, { jobs: [context.message.job], stage: "applied" }),
-  APPLYTRACK_INDEED_STATUS: (context) => saveRows(context, { jobs: [context.message.job] }),
-  APPLYTRACK_FLOW_READ: ({ key, session, platform, sender }) =>
-    readFlow({ key, sessionId: session.id, platform, sender }),
-  APPLYTRACK_FLOW_WRITE: ({ key, session, platform, sender, message }) =>
+  ONWARD_CAPTURE: saveCapture,
+  ONWARD_GLINTS_SUBMITTED: saveGlintsDetails,
+  ONWARD_GLINTS_MODAL_CONFIRM: saveGlintsDetails,
+  ONWARD_KALIBRR_SUBMITTED: saveKalibrrSubmission,
+  ONWARD_LINKEDIN_CONFIRM_EXTERNAL: (context) => saveRows(context, { jobs: [context.message.job], stage: "applied" }),
+  ONWARD_INDEED_STATUS: (context) => saveRows(context, { jobs: [context.message.job] }),
+  ONWARD_FLOW_READ: ({ key, session, platform, sender }) => readFlow({ key, sessionId: session.id, platform, sender }),
+  ONWARD_FLOW_WRITE: ({ key, session, platform, sender, message }) =>
     writeFlow({ key, sessionId: session.id, platform, sender, payload: message.payload as FlowPayload | undefined }),
 };
 
@@ -141,7 +139,7 @@ async function saveGlintsDetails(context: MessageContext): Promise<Reply> {
   const { message, platform, session } = context;
   const details = message.details;
   const jobId = postingId("Glints", details?.jobUrl);
-  const rightJob = message.type === "APPLYTRACK_GLINTS_SUBMITTED" ? jobId === message.jobId : Boolean(jobId);
+  const rightJob = message.type === "ONWARD_GLINTS_SUBMITTED" ? jobId === message.jobId : Boolean(jobId);
   if (
     platform !== "Glints" ||
     message.captureSessionId !== session.id ||

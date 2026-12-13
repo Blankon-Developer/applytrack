@@ -11,7 +11,7 @@ const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(reso
 // Asks the My Jobs content script in the tab for the statuses it read, once the list has loaded.
 async function readIndeedSnapshot(tabId: number): Promise<IndeedHistory | undefined> {
   const snapshot: MyJobsSnapshot | null = await chrome.tabs
-    .sendMessage(tabId, { type: "APPLYTRACK_READ_INDEED_STATUSES" }, { frameId: 0 })
+    .sendMessage(tabId, { type: "ONWARD_READ_INDEED_STATUSES" }, { frameId: 0 })
     .catch(() => null);
   if (snapshot?.jobs?.length || snapshot?.listRead) {
     return { jobs: snapshot.jobs as RawObject[], skipped: snapshot.unknownStatuses ?? 0 };
@@ -52,7 +52,7 @@ export async function readIndeedHistory(tab: chrome.tabs.Tab): Promise<IndeedHis
   }
 }
 
-// My Jobs already reports ApplyTrack statuses; only these are accepted.
+// My Jobs already reports Onward statuses; only these are accepted.
 const indeedStatuses = new Set<unknown>(["APPLIED", "INTERVIEW", "OFFER", "ACCEPTED", "REJECTED", "WITHDRAWN"]);
 
 // Turns the My Jobs statuses into sync rows. They only update applications that already exist, unless the

@@ -1,15 +1,15 @@
-﻿# ApplyTrack Local
+﻿# Onward
 
-ApplyTrack Local is a standalone Chrome extension for tracking job applications. Capture listings, sync application history from supported job boards, and track progress, reminders, and insights in the dashboard. ApplyTrack uses your existing job board sessions in Chrome and stores application data in an encrypted IndexedDB vault in your browser profile.
+Onward is a standalone Chrome extension for tracking job applications. Capture listings, sync application history from supported job boards, and track progress, reminders, and insights in the dashboard. Onward uses your existing job board sessions in Chrome and stores application data in an encrypted IndexedDB vault in your browser profile.
 
 ## Install the extension
 
 ### From a prebuilt ZIP
 
-1. Download `applytrack-local-<version>.zip` from [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases/latest) and extract it to a folder you can keep.
+1. Download `onward-<version>.zip` from [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases/latest) and extract it to a folder you can keep.
 2. In Chrome 120 or later, open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder that contains `manifest.json`.
-4. Open ApplyTrack, create a local password of at least 8 characters, and save the recovery code somewhere you can access outside Chrome.
+4. Open Onward, create a local password of at least 8 characters, and save the recovery code somewhere you can access outside Chrome.
 
 The prebuilt extension runs entirely in Chrome. Node.js is only needed to build from source.
 
@@ -23,13 +23,13 @@ The prebuilt extension runs entirely in Chrome. Node.js is only needed to build 
 
 The screenshots below use fictional applications.
 
-- **Capture this job** opens Chrome's side panel alongside the job listing. ApplyTrack fills the details it can read from the page. Review or edit the fields, then save the job as **Saved** or **Applied**.
-- **Auto-capture** records supported apply flows while ApplyTrack is unlocked. See [Enable auto-capture in Local settings](#enable-auto-capture-in-local-settings).
-- **Sync** imports application history. Open a supported job board while signed in, unlock ApplyTrack, and click **Sync** in the popup.
+- **Capture this job** opens Chrome's side panel alongside the job listing. Onward fills the details it can read from the page. Review or edit the fields, then save the job as **Saved** or **Applied**.
+- **Auto-capture** records supported apply flows while Onward is unlocked. See [Enable auto-capture in Local settings](#enable-auto-capture-in-local-settings).
+- **Sync** imports application history. Open a supported job board while signed in, unlock Onward, and click **Sync** in the popup.
 
-| Open the ApplyTrack popup on a job board | Review the job in the capture panel |
+| Open the Onward popup on a job board | Review the job in the capture panel |
 | --- | --- |
-| ![ApplyTrack popup on Indeed with Sync Indeed and Capture this job buttons](docs/screenshots/indeed-popup.png) | ![Capture side panel with an editable job draft and the Save job button](docs/screenshots/capture-side-panel.png) |
+| ![Onward popup on Indeed with Sync Indeed and Capture this job buttons](docs/screenshots/indeed-popup.png) | ![Capture side panel with an editable job draft and the Save job button](docs/screenshots/capture-side-panel.png) |
 
 | Job board | Where to sync |
 | --- | --- |
@@ -51,16 +51,16 @@ Open **Dashboard → Local settings** from the sidebar. Use **Lock and notificat
 
 1. Scroll to **Job boards** at the bottom of **Local settings**.
 2. Next to the site you use, click **Enable auto-capture**. If Chrome asks for site access, click **Allow**.
-3. Look for **Auto-capture on** next to that site. Refresh its job board tab before applying and keep ApplyTrack unlocked while you submit the application.
-4. Open **Applications** in ApplyTrack to check the result. To import applications already sent, open a signed-in job board tab and use **Sync** in the popup.
+3. Look for **Auto-capture on** next to that site. Refresh its job board tab before applying and keep Onward unlocked while you submit the application.
+4. Open **Applications** in Onward to check the result. To import applications already sent, open a signed-in job board tab and use **Sync** in the popup.
 
 ![Job boards settings showing Auto-capture on for Glints, Sync only for Indeed, and Enable auto-capture buttons for other boards](docs/screenshots/job-board-settings.png)
 
 | Status | What it means |
 | --- | --- |
-| **No site access** | ApplyTrack has no permission for that board. Enable auto-capture from settings or start a manual sync from the popup to request access. |
+| **No site access** | Onward has no permission for that board. Enable auto-capture from settings or start a manual sync from the popup to request access. |
 | **Sync only** | Access is granted and auto-capture is off. Use **Sync** in the popup to import history when you choose. |
-| **Auto-capture on** | ApplyTrack can record supported apply flows while unlocked. Use **Pause auto-capture** to switch back to **Sync only** or **Remove access** to revoke the site's permission. |
+| **Auto-capture on** | Onward can record supported apply flows while unlocked. Use **Pause auto-capture** to switch back to **Sync only** or **Remove access** to revoke the site's permission. |
 
 ## Find and review applications
 
@@ -76,7 +76,7 @@ In **Local settings → Excel import and export**, use **Export Excel** to downl
 
 ![Excel import and export section in Local settings](docs/screenshots/excel-settings.png)
 
-Export an encrypted backup from **Local settings** before moving to another Chrome profile or replacing an unpacked installation. Keep the backup passphrase separately. To move data from the earlier ApplyTrack web dashboard, import its `applytrack-legacy` JSON file from Local settings or during vault setup. That legacy file holds readable application data.
+Export an encrypted backup from **Local settings** before moving to another Chrome profile or replacing an unpacked installation. Keep the backup passphrase separately. To move data from the earlier Onward web dashboard, import its `onward-legacy` JSON file from Local settings or during vault setup. That legacy file holds readable application data.
 
 Chrome assigns unpacked extensions an ID based on their installation path when an extension key is absent. To upgrade an existing unpacked installation and retain its vault, export a backup first, replace the package files at the existing load path, and reload the extension. If you load from a new folder and Chrome shows a new setup screen, restore the backup into the new installation.
 
@@ -92,7 +92,7 @@ Record user-facing changes under the new version in [CHANGELOG.md](CHANGELOG.md)
 | `npm run typecheck` | Checks TypeScript |
 | `npm run format` | Formats the code with Prettier (`npm run format:check` only checks it) |
 | `npm run test:chromium -- "<path-to-chromium>" --platform-fixtures` | Tests the built extension and the five job boards with simulated pages and responses |
-| `npm run package` | Builds and writes `out/applytrack-local-<version>.zip` with `manifest.json` at the root |
+| `npm run package` | Builds and writes `out/onward-<version>.zip` with `manifest.json` at the root |
 
 Use a Chromium build that supports loading unpacked extensions from the command line. Add `--upgrade-from="<older-extension-folder>"` to the Chromium test to seed a temporary browser profile with the older package and verify that the new package can open its vault.
 
@@ -102,4 +102,4 @@ Chrome entry points and assets live under `src/`. The service worker coordinates
 
 ## License
 
-ApplyTrack Local is licensed under the [MIT License](LICENSE).
+Onward is licensed under the [MIT License](LICENSE).

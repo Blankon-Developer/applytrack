@@ -11,7 +11,7 @@ export function SyncAccess() {
             <Puzzle className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Browser-first sync with ApplyTrack</h2>
+            <h2 className="text-sm font-semibold text-[#1C1C1C] dark:text-white">Browser-first sync with Onward</h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
               Sign in to a supported job board, then open the extension popup and click <strong>Sync</strong>. Your
               applications are stored in this Chrome profile.

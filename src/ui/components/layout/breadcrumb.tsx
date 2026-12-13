@@ -31,7 +31,7 @@ export function Breadcrumb({ pathname }: { pathname: string }) {
         href="/"
         className="hidden text-slate-400 hover:text-slate-700 sm:inline dark:text-zinc-500 dark:hover:text-zinc-300"
       >
-        ApplyTrack
+        Onward
       </Link>
       <ChevronRight className="hidden h-3.5 w-3.5 text-slate-300 sm:inline dark:text-zinc-600" />
       <span className="truncate font-medium text-[#1C1C1C] dark:text-zinc-100">{breadcrumb.label}</span>

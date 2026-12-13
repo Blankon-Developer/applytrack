@@ -95,9 +95,7 @@ export async function readApplicationsWorkbook(buffer: ArrayBuffer) {
     indexes.set(key, index);
   });
   if (!sheet || !indexes.has("jobTitle") || !indexes.has("companyName") || !indexes.has("platform")) {
-    throw new Error(
-      "Row 1 must contain Job Title, Company, and Platform columns. Use an ApplyTrack export as a template.",
-    );
+    throw new Error("Row 1 must contain Job Title, Company, and Platform columns. Use an Onward export as a template.");
   }
   if (data.length > 20000) throw new Error("Choose a workbook with up to 20,000 applications.");
 

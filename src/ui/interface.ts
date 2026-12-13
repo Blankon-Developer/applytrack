@@ -52,7 +52,7 @@ function action(label: string, handler: () => Promise<unknown>, style?: string) 
 
 async function request<T = unknown>(action: string, input?: Record<string, unknown>): Promise<T> {
   const response = await chrome.runtime.sendMessage({ type: "vault-request", action, input });
-  if (!response?.ok) throw new Error(response?.error ?? "ApplyTrack could not complete the request. Try again.");
+  if (!response?.ok) throw new Error(response?.error ?? "Onward could not complete the request. Try again.");
   return response.value;
 }
 
@@ -161,8 +161,7 @@ function form(fields: Node[], submitLabel: string, onSubmit: (fields: FormData) 
   return node;
 }
 
-const brand = () =>
-  element("div", { class: "brand" }, element("img", { src: "icons/icon48.png", alt: "" }), "ApplyTrack Local");
+const brand = () => element("div", { class: "brand" }, element("img", { src: "icons/icon48.png", alt: "" }), "Onward");
 
 function page(title: string, description: string, content: Node[]) {
   notice = element("p", { class: "error", role: "alert" });
@@ -212,7 +211,7 @@ function showSetup(restoring = false) {
           ...(restoring
             ? [
                 label(
-                  "ApplyTrack backup or legacy export",
+                  "Onward backup or legacy export",
                   input("file", { type: "file", accept: ".json", required: true }),
                 ),
                 password("passphrase", "Backup passphrase, if encrypted"),
@@ -243,7 +242,7 @@ function showSetup(restoring = false) {
 }
 
 function showUnlock() {
-  page("Unlock ApplyTrack", "Enter the password for your local data.", [
+  page("Unlock Onward", "Enter the password for your local data.", [
     form([password("password", "Password")], "Unlock", async (fields) => {
       await request("unlock", { password: fields.get("password") });
       location.replace(dashboardTarget);
@@ -306,7 +305,7 @@ async function render() {
       showRecovery();
     } else showUnlock();
   } catch (error) {
-    page("ApplyTrack could not open", (error as Error).message, [button("Try again", () => void render())]);
+    page("Onward could not open", (error as Error).message, [button("Try again", () => void render())]);
   } finally {
     root.removeAttribute("aria-busy");
   }

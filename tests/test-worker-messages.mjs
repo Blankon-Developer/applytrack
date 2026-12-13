@@ -30,7 +30,7 @@ const pages = {
 // [message type, pages that may send it]; every other page in `pages` must be ignored.
 const rules = [
   [
-    "APPLYTRACK_CAPTURE",
+    "ONWARD_CAPTURE",
     [
       "glints",
       "jobStreet",
@@ -48,16 +48,16 @@ const rules = [
       "kalibrrId",
     ],
   ],
-  ["APPLYTRACK_GLINTS_SUBMITTED", ["glints"]],
-  ["APPLYTRACK_GLINTS_MODAL_CONFIRM", ["glints"]],
-  ["APPLYTRACK_FLOW_READ", ["glints", "jobStreet", "jobStreetApplied", "indeedApply"]],
-  ["APPLYTRACK_FLOW_WRITE", ["glints", "jobStreet", "jobStreetApplied", "indeedApply"]],
-  ["APPLYTRACK_KALIBRR_SUBMITTED", ["kalibrr", "kalibrrId"]],
-  ["APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL", ["linkedInClicked"]],
-  ["APPLYTRACK_INDEED_STATUS", ["indeedApplied", "indeedArchived"]],
-  ["APPLYTRACK_INDEED_DETAILS", ["indeedJob", "indeedWww"]],
-  ["APPLYTRACK_SYNC_JOBSTREET", ["jobStreet", "jobStreetApplied"]],
-  ["APPLYTRACK_UNKNOWN", []],
+  ["ONWARD_GLINTS_SUBMITTED", ["glints"]],
+  ["ONWARD_GLINTS_MODAL_CONFIRM", ["glints"]],
+  ["ONWARD_FLOW_READ", ["glints", "jobStreet", "jobStreetApplied", "indeedApply"]],
+  ["ONWARD_FLOW_WRITE", ["glints", "jobStreet", "jobStreetApplied", "indeedApply"]],
+  ["ONWARD_KALIBRR_SUBMITTED", ["kalibrr", "kalibrrId"]],
+  ["ONWARD_LINKEDIN_CONFIRM_EXTERNAL", ["linkedInClicked"]],
+  ["ONWARD_INDEED_STATUS", ["indeedApplied", "indeedArchived"]],
+  ["ONWARD_INDEED_DETAILS", ["indeedJob", "indeedWww"]],
+  ["ONWARD_SYNC_JOBSTREET", ["jobStreet", "jobStreetApplied"]],
+  ["ONWARD_UNKNOWN", []],
 ];
 
 for (const [type, allowed] of rules) {
@@ -71,10 +71,10 @@ for (const [type, allowed] of rules) {
 
 test("accepted messages are skipped while the job board has no site access", async () => {
   for (const [type, page] of [
-    ["APPLYTRACK_CAPTURE", "glints"],
-    ["APPLYTRACK_KALIBRR_SUBMITTED", "kalibrr"],
-    ["APPLYTRACK_INDEED_DETAILS", "indeedJob"],
-    ["APPLYTRACK_FLOW_READ", "jobStreet"],
+    ["ONWARD_CAPTURE", "glints"],
+    ["ONWARD_KALIBRR_SUBMITTED", "kalibrr"],
+    ["ONWARD_INDEED_DETAILS", "indeedJob"],
+    ["ONWARD_FLOW_READ", "jobStreet"],
   ]) {
     assert.deepEqual(await worker.send({ type }, worker.pageSender(pages[page])), { skipped: true }, type);
   }
@@ -82,17 +82,17 @@ test("accepted messages are skipped while the job board has no site access", asy
 
 test("JobStreet history rows are only taken from the Applied Jobs page during a sync", async () => {
   const jobs = [{ jobTitle: "Engineer" }];
-  assert.deepEqual(await worker.send({ type: "APPLYTRACK_SYNC_JOBSTREET", jobs }, worker.pageSender(pages.jobStreet)), {
+  assert.deepEqual(await worker.send({ type: "ONWARD_SYNC_JOBSTREET", jobs }, worker.pageSender(pages.jobStreet)), {
     ok: false,
   });
   assert.deepEqual(
-    await worker.send({ type: "APPLYTRACK_SYNC_JOBSTREET", jobs }, worker.pageSender(pages.jobStreetApplied)),
+    await worker.send({ type: "ONWARD_SYNC_JOBSTREET", jobs }, worker.pageSender(pages.jobStreetApplied)),
     { ok: false },
   );
 });
 
 test("messages from subframes, other extensions, tabless senders or without a type are ignored", async () => {
-  const message = { type: "APPLYTRACK_CAPTURE" };
+  const message = { type: "ONWARD_CAPTURE" };
   const sender = worker.pageSender(pages.glints);
   assert.equal(await worker.send(message, { ...sender, frameId: 1 }), IGNORED);
   assert.equal(await worker.send(message, { ...sender, id: "another-extension" }), IGNORED);

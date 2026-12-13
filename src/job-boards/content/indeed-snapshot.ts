@@ -1,4 +1,4 @@
-globalThis.applyTrackIndeedSnapshot = function indeedApplicationSnapshot() {
+globalThis.onwardIndeedSnapshot = function indeedApplicationSnapshot() {
   // Smart Apply opens a separate document. Its initial data carries the
   // posting identity even when the form and confirmation replace the UI.
   for (const script of document.scripts) {

@@ -17,7 +17,7 @@ export function ExcelTransfer() {
       const { writeApplicationsWorkbook } = await import("../spreadsheet.ts");
       const { applications } = await readData();
       const workbook = await writeApplicationsWorkbook(applications);
-      downloadFile(workbook, "applytrack-applications-" + new Date().toISOString().slice(0, 10) + ".xlsx");
+      downloadFile(workbook, "onward-applications-" + new Date().toISOString().slice(0, 10) + ".xlsx");
       toast("Excel workbook prepared");
     } catch (error) {
       toast((error as Error).message, "error");

@@ -27,7 +27,7 @@ async function enableAutoCapture(platform) {
 
 const applications = async () => (await worker.request("read")).applications;
 const glintsUrl = "https://glints.com/id/opportunities/jobs/backend/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
-const capture = (url, payload) => worker.send({ type: "APPLYTRACK_CAPTURE", payload }, worker.pageSender(url));
+const capture = (url, payload) => worker.send({ type: "ONWARD_CAPTURE", payload }, worker.pageSender(url));
 
 test("capture is skipped while locked, without site access, or with auto-capture off", async () => {
   const payload = { jobTitle: "Engineer", companyName: "Example", jobUrl: glintsUrl };
@@ -87,7 +87,7 @@ test("LinkedIn records Clicked Apply first and Applied after the tracker confirm
   assert.equal((await applications())[0].status, "CLICKED_APPLY");
 
   const confirm = await worker.send(
-    { type: "APPLYTRACK_LINKEDIN_CONFIRM_EXTERNAL", job: { id: "4242", jobTitle: "Engineer", companyName: "Example" } },
+    { type: "ONWARD_LINKEDIN_CONFIRM_EXTERNAL", job: { id: "4242", jobTitle: "Engineer", companyName: "Example" } },
     worker.pageSender("https://www.linkedin.com/jobs-tracker/?stage=clicked_apply"),
   );
   assert.equal(confirm.summary.updated, 1);
@@ -112,7 +112,7 @@ test("a Kalibrr submission is recorded and its location is read from the posting
     platformStatus: "Application Complete",
   };
   const reply = await worker.send(
-    { type: "APPLYTRACK_KALIBRR_SUBMITTED", job },
+    { type: "ONWARD_KALIBRR_SUBMITTED", job },
     worker.pageSender("https://www.kalibrr.com/c/example/jobs/777/engineer"),
   );
   assert.deepEqual(Object.keys(reply).sort(), ["ok", "summary"]);
@@ -136,9 +136,9 @@ test("Indeed details are cached encrypted and fill gaps in captured Indeed jobs"
     "looks up the posting for missing details",
   );
 
-  const details = { type: "APPLYTRACK_INDEED_DETAILS", jobKey, salary: "Rp 9.000.000", employmentType: "Full-time" };
+  const details = { type: "ONWARD_INDEED_DETAILS", jobKey, salary: "Rp 9.000.000", employmentType: "Full-time" };
   assert.deepEqual(await worker.send({ ...details, jobKey: "not-a-key" }, page), { skipped: true });
-  assert.deepEqual(await worker.send({ type: "APPLYTRACK_INDEED_DETAILS", jobKey }, page), { skipped: true });
+  assert.deepEqual(await worker.send({ type: "ONWARD_INDEED_DETAILS", jobKey }, page), { skipped: true });
   assert.deepEqual(await worker.send(details, page), { ok: true });
 
   const cached = worker.chrome.storage.session.items.get("indeedDetails");
@@ -164,7 +164,7 @@ test("Indeed My Jobs status updates change an existing application", async () =>
   });
   const reply = await worker.send(
     {
-      type: "APPLYTRACK_INDEED_STATUS",
+      type: "ONWARD_INDEED_STATUS",
       job: { jobKey, status: "INTERVIEW", jobTitle: "Engineer", companyName: "Example" },
     },
     worker.pageSender("https://myjobs.indeed.com/applied"),
@@ -173,7 +173,7 @@ test("Indeed My Jobs status updates change an existing application", async () =>
   assert.equal((await applications())[0].status, "INTERVIEW");
 
   const unknown = await worker.send(
-    { type: "APPLYTRACK_INDEED_STATUS", job: { jobKey: "fedcba9876543210", status: "INTERVIEW" } },
+    { type: "ONWARD_INDEED_STATUS", job: { jobKey: "fedcba9876543210", status: "INTERVIEW" } },
     worker.pageSender("https://myjobs.indeed.com/applied"),
   );
   assert.equal(unknown.summary.created, 0, "status updates never create applications");

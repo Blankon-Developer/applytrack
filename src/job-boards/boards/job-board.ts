@@ -21,7 +21,7 @@ export const contentScript = (
   world: World = "ISOLATED",
   runAt: chrome.extensionTypes.RunAt = "document_start",
 ): chrome.scripting.RegisteredContentScript => ({
-  id: "applytrack-" + name,
+  id: "onward-" + name,
   matches,
   js: files,
   // @types/chrome declares the worlds as an enum, but Chrome takes the plain strings.

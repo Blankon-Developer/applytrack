@@ -174,11 +174,11 @@ type CardJob = { jobKey?: string; jobTitle: string; companyName: string };
     void (async () => {
       try {
         if (!chrome.runtime?.id) return;
-        const result = await chrome.runtime.sendMessage({ type: "APPLYTRACK_INDEED_STATUS", job: { ...job, status } });
-        if (result?.error) console.warn("ApplyTrack Indeed status:", result.error);
+        const result = await chrome.runtime.sendMessage({ type: "ONWARD_INDEED_STATUS", job: { ...job, status } });
+        if (result?.error) console.warn("Onward Indeed status:", result.error);
       } catch (error) {
         if (!/extension context invalidated/i.test((error as Error | undefined)?.message ?? "")) {
-          console.warn("ApplyTrack could not send the Indeed status update.", error);
+          console.warn("Onward could not send the Indeed status update.", error);
         }
       }
     })();
@@ -186,7 +186,7 @@ type CardJob = { jobKey?: string; jobTitle: string; companyName: string };
 
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin || !isMyJobsList()) return;
-    if (event.data?.type === "applytrack:indeed-myjobs-updated") {
+    if (event.data?.type === "onward:indeed-myjobs-updated") {
       const row: MyJobsRow = event.data.job;
       if (
         typeof row?.jobKey !== "string" ||
@@ -204,7 +204,7 @@ type CardJob = { jobKey?: string; jobTitle: string; companyName: string };
       if (status) submitStatus(syncFields(confirmed), status);
       return;
     }
-    if (event.data?.type !== "applytrack:indeed-myjobs" || !Array.isArray(event.data.jobs)) return;
+    if (event.data?.type !== "onward:indeed-myjobs" || !Array.isArray(event.data.jobs)) return;
     const rows: MyJobsRow[] = event.data.jobs.filter(
       (row: MyJobsRow | undefined) =>
         typeof row?.jobKey === "string" && jobKeyPattern.test(row.jobKey) && typeof row.status === "string",
@@ -232,7 +232,7 @@ type CardJob = { jobKey?: string; jobTitle: string; companyName: string };
   });
 
   chrome.runtime.onMessage.addListener((message, _sender, respond) => {
-    if (message?.type !== "APPLYTRACK_READ_INDEED_STATUSES" || !isMyJobsList()) return;
+    if (message?.type !== "ONWARD_READ_INDEED_STATUSES" || !isMyJobsList()) return;
     const snapshot = listSnapshot?.pathname === location.pathname ? listSnapshot.rows : null;
     const byKey = new Map((snapshot ?? []).map((row) => [row.jobKey, row]));
     for (const [key, row] of confirmedUpdates) {

@@ -1,5 +1,5 @@
 ﻿window.addEventListener("message", (event) => {
-  if (event.source !== window || event.origin !== location.origin || event.data?.type !== "applytrack:indeed-details")
+  if (event.source !== window || event.origin !== location.origin || event.data?.type !== "onward:indeed-details")
     return;
   sendIndeedDetails(event.data);
 });
@@ -8,7 +8,7 @@ type IndeedDetails = { jobKey: unknown; employmentType?: unknown; salary?: unkno
 
 function sendIndeedDetails({ jobKey, employmentType, salary, location }: IndeedDetails) {
   void chrome.runtime
-    .sendMessage({ type: "APPLYTRACK_INDEED_DETAILS", jobKey, employmentType, salary, location })
+    .sendMessage({ type: "ONWARD_INDEED_DETAILS", jobKey, employmentType, salary, location })
     .catch(() => {});
 }
 

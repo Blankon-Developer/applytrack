@@ -14,8 +14,8 @@ export const LOCK_ALARM = "vault-lock";
 // Indeed posting details seen during this session; cleared on lock like the key.
 export const INDEED_DETAILS = "indeedDetails";
 // Purposes bound into each wrapped key, so a password envelope cannot be used as a recovery envelope.
-export const PASSWORD = "applytrack-password-v1";
-export const RECOVERY = "applytrack-recovery-v1";
+export const PASSWORD = "onward-password-v1";
+export const RECOVERY = "onward-recovery-v1";
 
 /** The unlocked session. `key` holds the data key's bytes; `expiresAt` is null when auto-lock is off. */
 export type VaultSession = { key: number[]; expiresAt: number | null; id: string };
@@ -76,7 +76,7 @@ export async function openData(
   record: VaultRecord | undefined,
 ): Promise<{ record: VaultRecord; key: Bytes; data: VaultData }> {
   const key = record && (await sessionKey());
-  if (!record || !key) throw new Error("Unlock ApplyTrack to continue.");
+  if (!record || !key) throw new Error("Unlock Onward to continue.");
   const data = await decryptVault<VaultData>(key, record.payload);
   for (const application of data.applications) {
     if (application.platform === "Glints" && /^contractor$/i.test(application.employmentType ?? "")) {
