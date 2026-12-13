@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Capture a job · Onward</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
     <style>
       :root {
         color-scheme:light;
@@ -73,12 +74,7 @@
         width:30px;
         height:30px;
         border-radius:10px;
-        display:grid;
-        place-items:center;
-        background:var(--primary);
-        color:var(--primary-text);
-        font-size:11px;
-        font-weight:750;
+        display:block;
       }
       .title {
         margin:0;
@@ -246,7 +242,7 @@
     </style>
   </head>
   <body>
-    <header><div class="brand"><span class="logo" aria-hidden="true">AT</span><div><h1 class="title">Capture this job</h1><p class="subtitle">Review the details before saving to Onward.</p></div></div></header>
+    <header><div class="brand"><img class="logo" src="icons/icon48.png" alt="" aria-hidden="true"><div><h1 class="title">Capture this job</h1><p class="subtitle">Review the details before saving to Onward.</p></div></div></header>
     <main>
       <section class="source" aria-live="polite"><p><strong id="source-title">Reading this tab…</strong><span id="source-detail">Checking the active job posting.</span></p><button class="link" id="refresh" type="button">Re-read page</button></section>
       <form id="capture-form">
