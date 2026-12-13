@@ -82,7 +82,7 @@ Chrome assigns unpacked extensions an ID based on their installation path when a
 
 ## Development and release
 
-Record user-facing changes under the new version in [CHANGELOG.md](CHANGELOG.md). Include the same summary in the GitHub release notes when publishing the ZIP.
+Record user-facing changes under the new version in [CHANGELOG.md](CHANGELOG.md), and set the same version in `package.json` and `src/manifest.json`. Pushing a tag such as `v2.0.0` runs the Release workflow, which builds `onward-<version>.zip` and publishes a GitHub release with the changelog section as its notes. The tag must match the manifest version.
 
 | Command | Result |
 | --- | --- |
