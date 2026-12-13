@@ -6,7 +6,7 @@ Onward is a standalone Chrome extension for tracking job applications. Capture l
 
 ### From a prebuilt ZIP
 
-1. Download `onward-<version>.zip` from [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases/latest) and extract it to a folder you can keep.
+1. Download `onward-<version>.zip` from [GitHub Releases](https://github.com/Blankon-Developer/applytrack/releases/latest) and extract it to a folder you can keep.
 2. In Chrome 120 or later, open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder that contains `manifest.json`.
 4. Open Onward, create a local password of at least 8 characters, and save the recovery code somewhere you can access outside Chrome.
