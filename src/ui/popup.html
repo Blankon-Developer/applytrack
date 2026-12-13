@@ -228,13 +228,8 @@
       .avatar {
         width: 26px;
         height: 26px;
-        border-radius: 999px;
-        background: var(--accent-soft);
-        color: var(--accent);
-        display: grid;
-        place-items: center;
-        font-size: 11px;
-        font-weight: 700;
+        border-radius: 8px;
+        display: block;
         flex-shrink: 0;
       }
 
@@ -540,7 +535,7 @@
         </div>
         <div id="authLoggedIn" hidden>
           <div class="auth-row">
-            <span class="avatar" id="authAvatar">AT</span>
+            <img class="avatar" id="authAvatar" src="icons/icon48.png" alt="" />
             <span class="auth-email">Local profile</span>
             <button id="authLogout" class="auth-btn">Lock</button>
           </div>
