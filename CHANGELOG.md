@@ -1,8 +1,13 @@
 # Changelog
 
-This file records user-facing changes to ApplyTrack Local. Ready-to-install ZIP packages are available on [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases).
+This file records user-facing changes to Onward (formerly ApplyTrack Local). Ready-to-install ZIP packages are available on [GitHub Releases](https://github.com/Az-Rof/applytrack-extension/releases).
 
 ## Unreleased
+
+### Changed
+
+- The app is now named Onward. The extension name, release ZIP (`onward-<version>.zip`), backup file names, and internal storage identifiers use the new name.
+- New Onward icon and logo for the toolbar, extension pages, popup, and capture panel. The full icon kit is in `branding/`.
 
 ### Security
 

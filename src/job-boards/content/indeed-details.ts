@@ -34,7 +34,7 @@ type ViewJobResponse = {
       if (employmentType || salary || locationLabel)
         window.postMessage(
           {
-            type: "applytrack:indeed-details",
+            type: "onward:indeed-details",
             jobKey: key,
             employmentType,
             salary,

@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { applyAutoStatusRule, generateFollowUpReminders, listApplications, listReminders } from "@/ui/data";
 import type { RailActivity, RailReminder } from "@/ui/components/layout/right-rail";
 
-const SIDEBAR_STORAGE_KEY = "applytrack-sidebar-collapsed";
+const SIDEBAR_STORAGE_KEY = "onward-sidebar-collapsed";
 
 /** Sidebar collapse state, remembered in localStorage between visits. */
 export function useSidebarCollapsed() {

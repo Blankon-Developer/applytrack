@@ -48,7 +48,7 @@ function LockPreferences({ settings }: { settings: Settings }) {
           </select>
         </label>
         <p className="text-xs text-slate-500 dark:text-zinc-400">
-          No time limit disables inactivity locking. Closing Chrome still locks ApplyTrack, and you can lock it manually
+          No time limit disables inactivity locking. Closing Chrome still locks Onward, and you can lock it manually
           anytime.
         </p>
         <label className="flex items-center gap-2 text-sm">
@@ -100,7 +100,7 @@ function JobBoards({ settings }: { settings: Settings }) {
     <Panel title="Job boards" wide>
       <p className="text-sm text-slate-500 dark:text-zinc-400">
         Allow access per site. To sync history, open a signed-in job board tab and use the popup. Auto-capture pauses
-        while ApplyTrack is locked.
+        while Onward is locked.
       </p>
       {Object.entries(boards).map(([platform, origins]) => (
         <Board

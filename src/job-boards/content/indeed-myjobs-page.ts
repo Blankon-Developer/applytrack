@@ -70,7 +70,7 @@ type Target = { list?: true; jobKey?: string };
         },
       ];
     });
-    window.postMessage({ type: "applytrack:indeed-myjobs", jobs }, location.origin);
+    window.postMessage({ type: "onward:indeed-myjobs", jobs }, location.origin);
   }
 
   function publishUpdate(data: ApiReply, jobKey: string | undefined, rawBody: unknown) {
@@ -91,7 +91,7 @@ type Target = { list?: true; jobKey?: string };
     if ((!explicitReset && !selfReported) || typeof status !== "string" || !/^[A-Z_]{1,50}$/.test(status)) return;
     window.postMessage(
       {
-        type: "applytrack:indeed-myjobs-updated",
+        type: "onward:indeed-myjobs-updated",
         job: {
           jobKey,
           status,

@@ -18,7 +18,7 @@ import { ARGON2ID, checkKdf, deriveAesKey } from "../src/vault/kdf.ts";
 import { throttleMessage, unlockDelay } from "../src/vault/throttle.ts";
 import { argon2id } from "hash-wasm";
 
-const PURPOSE = "applytrack-password-v1";
+const PURPOSE = "onward-password-v1";
 const secret = "correct horse battery";
 const value = Uint8Array.from({ length: 32 }, (_, index) => index);
 
@@ -40,7 +40,7 @@ test("unprotect rejects a wrong secret", async () => {
 
 test("unprotect rejects a different purpose", async () => {
   const envelope = await protect(secret, value, PURPOSE);
-  await assert.rejects(unprotect(secret, envelope, "applytrack-recovery-v1"));
+  await assert.rejects(unprotect(secret, envelope, "onward-recovery-v1"));
 });
 
 test("unprotect rejects tampered ciphertext, IV, or salt", async () => {
@@ -68,7 +68,7 @@ test("vault payload round-trips with the data key", async () => {
 test("backup round-trips and rejects a wrong passphrase", async () => {
   const data = { applications: [], reminders: [], settings: {} };
   const backup = await createBackup("a long backup passphrase", data);
-  assert.equal(backup.format, "applytrack-backup");
+  assert.equal(backup.format, "onward-backup");
   assert.deepEqual(await openBackup("a long backup passphrase", backup), data);
   await assert.rejects(openBackup("another long passphrase", backup), {
     message: "The backup passphrase is incorrect or the file is damaged.",

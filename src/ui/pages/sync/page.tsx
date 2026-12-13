@@ -22,7 +22,7 @@ const PLATFORM_GUIDES: Record<PlatformName, PlatformGuide> = {
       "Pulls your complete application history, timeline updates, and job-posting flags directly inside your browser session.",
     steps: [
       "Sign in to glints.com in your browser.",
-      "Open the ApplyTrack extension popup while on any Glints tab.",
+      "Open the Onward extension popup while on any Glints tab.",
       "Click Sync Glints to import and refresh all applications.",
     ],
   },
@@ -32,7 +32,7 @@ const PLATFORM_GUIDES: Record<PlatformName, PlatformGuide> = {
     summary:
       "Automatically records native JobStreet Indonesia submissions and reads your Applied Jobs history from My Activity.",
     steps: [
-      "Sign in to id.jobstreet.com and unlock ApplyTrack.",
+      "Sign in to id.jobstreet.com and unlock Onward.",
       "With a JobStreet tab active, press Sync JobStreet in the extension popup.",
       "It refreshes My Activity → Applied Jobs and syncs verified submissions.",
     ],
@@ -45,7 +45,7 @@ const PLATFORM_GUIDES: Record<PlatformName, PlatformGuide> = {
       "Captures Easy Apply upon submission confirmation, tracks external Apply clicks as Clicked Apply, and syncs your Job Tracker.",
     steps: [
       "Open linkedin.com/jobs-tracker/ (Applied or Clicked Apply tab).",
-      "Open the ApplyTrack popup and click Sync LinkedIn.",
+      "Open the Onward popup and click Sync LinkedIn.",
       "Confirming Yes on external application prompts also refreshes Applied jobs.",
     ],
   },
@@ -64,7 +64,7 @@ const PLATFORM_GUIDES: Record<PlatformName, PlatformGuide> = {
     summary: "Imports completed applications from your signed-in Kalibrr session.",
     steps: [
       "Open any page in your signed-in Kalibrr job seeker tab.",
-      "Open the ApplyTrack extension and click Sync Kalibrr.",
+      "Open the Onward extension and click Sync Kalibrr.",
     ],
   },
 };

@@ -1,4 +1,4 @@
-// Requests from ApplyTrack's own pages: the dashboard, popup, setup page and capture panel.
+// Requests from Onward's own pages: the dashboard, popup, setup page and capture panel.
 // Actions are grouped by what they need: nothing, a vault that is set up, or the unlocked data.
 // Actions that change data return saved(result) or unchanged(result); the dispatcher saves once.
 import {
@@ -62,12 +62,12 @@ export async function handleVaultRequest(
   const record = await readVault();
   const context: Context = { action, input, sender, record };
   if (Object.hasOwn(withoutVault, action)) return withoutVault[action](context);
-  if (!record) throw new Error("Set up ApplyTrack first.");
+  if (!record) throw new Error("Set up Onward first.");
   if (Object.hasOwn(withVault, action)) return withVault[action]({ ...context, record });
   const { key, data } = await openData(record);
   const unlocked: UnlockedContext = { ...context, record, key, data };
   if (Object.hasOwn(unlockedReads, action)) return unlockedReads[action](unlocked);
-  if (!Object.hasOwn(dataChanges, action)) throw new Error("Unknown ApplyTrack action.");
+  if (!Object.hasOwn(dataChanges, action)) throw new Error("Unknown Onward action.");
   const { result, save, replacement } = await dataChanges[action](unlocked);
   if (!save) return result;
   const updated = replacement ?? data;
@@ -93,7 +93,7 @@ const withoutVault: Record<string, (context: Context) => Promise<unknown>> = {
 
 // Creates the vault, empty or from a backup, and unlocks it.
 async function setUp({ record, input }: Context): Promise<void> {
-  if (record) throw new Error("ApplyTrack is already set up.");
+  if (record) throw new Error("Onward is already set up.");
   const password = requireVaultPassword(input.password);
   const code = normalizeCode(input.code);
   const data = input.backup ? await importData(input) : emptyData();
@@ -116,9 +116,9 @@ async function reset({ input }: Context): Promise<void> {
   await lock();
 }
 
-// A backup file, or the export format of the old ApplyTrack web app.
+// A backup file, or the export format of the old Onward web app.
 async function importData(input: Input): Promise<VaultData> {
-  if ((input.backup as { format?: unknown } | undefined)?.format === "applytrack-legacy")
+  if ((input.backup as { format?: unknown } | undefined)?.format === "onward-legacy")
     return validateData(input.backup, true);
   return validateData(await openBackup(input.passphrase, input.backup));
 }

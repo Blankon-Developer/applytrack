@@ -15,7 +15,7 @@ const upgradeFrom = process.argv.find((arg) => arg.startsWith("--upgrade-from=")
 let extension = build;
 const platformFixtures = process.argv.includes("--platform-fixtures");
 const tempRoot = await realpath(tmpdir());
-const profile = await mkdtemp(join(tempRoot, "applytrack-test-"));
+const profile = await mkdtemp(join(tempRoot, "onward-test-"));
 
 async function until(action) {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -93,7 +93,7 @@ async function start() {
       ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
       "about:blank",
     ],
-    { stdio: process.env.APPLYTRACK_TEST_BROWSER_LOG ? "inherit" : "ignore", windowsHide: true },
+    { stdio: process.env.ONWARD_TEST_BROWSER_LOG ? "inherit" : "ignore", windowsHide: true },
   );
   const { baseUrl, version } = await until(async () => {
     const [port] = (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split(/\r?\n/);
@@ -254,7 +254,7 @@ try {
     (async () => {
       // Reads the stored record directly, as the worker bundle exposes no modules to import.
       const database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("applytrack-local");
+        const request = indexedDB.open("onward-local");
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
@@ -273,7 +273,7 @@ try {
   assert.equal(stored.includes(firstCode), false);
 
   await withNavigation(() => expectOk("lock"));
-  await heading("Unlock ApplyTrack");
+  await heading("Unlock Onward");
   assert.equal((await call("read")).ok, false);
   assert.equal((await call("unlock", { password: "incorrect" })).ok, false);
 
@@ -290,7 +290,7 @@ try {
   );
   await heading("Developer");
   await withNavigation(() => expectOk("lock"));
-  await heading("Unlock ApplyTrack");
+  await heading("Unlock Onward");
   assert.equal((await call("recover", { password: firstPassword, oldCode: firstCode, code: nextCode })).ok, false);
   assert.equal((await call("unlock", { password: firstPassword })).ok, false);
   await withNavigation(() => expectOk("unlock", { password: secondPassword }));
@@ -303,7 +303,7 @@ try {
     assert.match(rejected.error, /8 and 256 characters/);
     await expectOk("change-password", { currentPassword: secondPassword, password: changedPassword });
     await withNavigation(() => expectOk("lock"));
-    await heading("Unlock ApplyTrack");
+    await heading("Unlock Onward");
     await withNavigation(() => expectOk("unlock", { password: changedPassword }));
     await heading("Developer");
     await expectOk("change-password", { currentPassword: changedPassword, password: secondPassword });
@@ -341,7 +341,7 @@ try {
     (await fetch(restartedBase + "/json").then((response) => response.json())).find(({ id }) => id === tab.targetId),
   );
   target = await connect(reopened.webSocketDebuggerUrl);
-  await heading("Unlock ApplyTrack");
+  await heading("Unlock Onward");
   assert.equal(await evaluate(checkPasswordToggle("password-password")), true);
   await withNavigation(() => expectOk("unlock", { password: secondPassword }));
   await heading("Overview");
@@ -396,7 +396,7 @@ try {
   assert.equal(await evaluate("location.pathname + location.hash"), "/dashboard.html#/settings");
   assert.equal((await expectOk("read")).applications.length, 1);
   await withNavigation(() => expectOk("lock"));
-  await heading("Unlock ApplyTrack");
+  await heading("Unlock Onward");
   await withNavigation(() => expectOk("unlock", { password: secondPassword }));
   await heading("Local settings");
   assert.equal(await evaluate("location.pathname + location.hash"), "/dashboard.html#/settings");
@@ -520,7 +520,7 @@ try {
     await browser.call("Target.closeTarget", { targetId: popupTarget.targetId });
   }
   const legacy = {
-    format: "applytrack-legacy",
+    format: "onward-legacy",
     version: 1,
     applications: restored.applications.map(({ history, ...entry }) => ({
       ...entry,
@@ -890,10 +890,10 @@ try {
       const repeated = await expectOk("sync-board", { platform: "Kalibrr", tabId });
       assert.equal(repeated.unchanged, 2);
       await withNavigation(() => expectOk("lock"));
-      await heading("Unlock ApplyTrack");
+      await heading("Unlock Onward");
       await site.call("Runtime.evaluate", {
         expression:
-          "new Promise((resolve) => { window.addEventListener('message', function listener(event) { if (event.data?.type === 'applytrack:kalibrr-submitted') { window.removeEventListener('message', listener); resolve(); } }); void fetch('/api/candidate/job_applications/555', {method:'POST'}); })",
+          "new Promise((resolve) => { window.addEventListener('message', function listener(event) { if (event.data?.type === 'onward:kalibrr-submitted') { window.removeEventListener('message', listener); resolve(); } }); void fetch('/api/candidate/job_applications/555', {method:'POST'}); })",
         awaitPromise: true,
       });
       await delay(250);
@@ -1514,12 +1514,12 @@ try {
           },
           panelSession,
         );
-        await evaluate("localStorage.removeItem('applytrack-theme')");
+        await evaluate("localStorage.removeItem('onward-theme')");
         const panelTheme = () => panelEvaluate("getComputedStyle(document.documentElement).colorScheme");
         await until(async () => (await panelTheme()) === "light");
-        await evaluate("localStorage.setItem('applytrack-theme', 'dark')");
+        await evaluate("localStorage.setItem('onward-theme', 'dark')");
         await until(async () => (await panelTheme()) === "dark");
-        await evaluate("localStorage.setItem('applytrack-theme', 'light')");
+        await evaluate("localStorage.setItem('onward-theme', 'light')");
         await until(async () => (await panelTheme()) === "light");
         const draft = await panelEvaluate("Object.fromEntries(new FormData(document.querySelector('form')))");
         assert.equal(draft.companyName, "Selected Company");
@@ -1558,7 +1558,7 @@ try {
         await withNavigation(() => expectOk("lock"));
         await until(() =>
           panelEvaluate(
-            "document.querySelector('#status')?.textContent === 'Unlock ApplyTrack to continue.'" +
+            "document.querySelector('#status')?.textContent === 'Unlock Onward to continue.'" +
               " && document.querySelector('[name=jobTitle]').value === ''",
           ),
         );
@@ -1871,7 +1871,7 @@ try {
 } finally {
   await stop();
   const resolvedProfile = await realpath(profile);
-  if (dirname(resolvedProfile) === tempRoot && basename(resolvedProfile).startsWith("applytrack-test-")) {
+  if (dirname(resolvedProfile) === tempRoot && basename(resolvedProfile).startsWith("onward-test-")) {
     await rm(resolvedProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
   }
 }

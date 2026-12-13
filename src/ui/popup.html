@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>ApplyTrack</title>
+    <title>Onward</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
     <style>
       :root {
         --bg: #f7f9fb;
@@ -81,13 +82,7 @@
         width: 28px;
         height: 28px;
         border-radius: 9px;
-        display: grid;
-        place-items: center;
-        background: var(--primary);
-        color: var(--primary-text);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: -0.02em;
+        display: block;
       }
 
       header h1 {
@@ -233,13 +228,8 @@
       .avatar {
         width: 26px;
         height: 26px;
-        border-radius: 999px;
-        background: var(--accent-soft);
-        color: var(--accent);
-        display: grid;
-        place-items: center;
-        font-size: 11px;
-        font-weight: 700;
+        border-radius: 8px;
+        display: block;
         flex-shrink: 0;
       }
 
@@ -505,9 +495,9 @@
   <body>
     <header>
       <div class="brand">
-        <span class="logo">AT</span>
+        <img class="logo" src="icons/icon48.png" alt="" />
         <div>
-          <h1>ApplyTrack</h1>
+          <h1>Onward</h1>
           <p>Job applications, in one place.</p>
         </div>
       </div>
@@ -524,7 +514,7 @@
     <div class="body">
       <div class="card" id="authBox">
         <div id="authLoggedOut">
-          <div class="auth-title">Unlock ApplyTrack</div>
+          <div class="auth-title">Unlock Onward</div>
           <form id="passwordForm" hidden>
             <div class="password-field">
               <input id="authPassword" type="password" placeholder="Local password" aria-label="Local password" autocomplete="current-password" required />
@@ -538,14 +528,14 @@
             </div>
             <button id="authLogin" type="submit">Unlock</button>
           </form>
-          <button id="setup" type="button" hidden>Set up ApplyTrack</button>
+          <button id="setup" type="button" hidden>Set up Onward</button>
           <div class="auth-row" style="margin-top: 8px">
             <button id="recover" type="button" class="auth-btn" hidden>Forgot password?</button>
           </div>
         </div>
         <div id="authLoggedIn" hidden>
           <div class="auth-row">
-            <span class="avatar" id="authAvatar">AT</span>
+            <img class="avatar" id="authAvatar" src="icons/icon48.png" alt="" />
             <span class="auth-email">Local profile</span>
             <button id="authLogout" class="auth-btn">Lock</button>
           </div>

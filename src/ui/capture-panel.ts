@@ -4,7 +4,7 @@ import { request } from "./data.ts";
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector(selector) as E;
 const form = $<HTMLFormElement>("#capture-form");
 const statusBox = $("#status");
-const themeKey = "applytrack-theme";
+const themeKey = "onward-theme";
 const fields = [
   "jobTitle",
   "companyName",
@@ -81,7 +81,7 @@ async function readPage(refresh = false) {
     showSource(hasJob ? "Job details found" : "No job details found", result?.warning || hint);
   } catch (error) {
     showSource("Could not read the posting", "You can still enter the job details manually.");
-    showStatus((error as Error).message || "ApplyTrack could not read this page.", "err");
+    showStatus((error as Error).message || "Onward could not read this page.", "err");
   } finally {
     setBusy(false);
   }

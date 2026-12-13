@@ -11,7 +11,7 @@ export const date = (value: unknown): string | undefined => {
 
 /**
  * A row read from a job board, before applyPlatformRows checks it. Values come from web pages and APIs,
- * so they stay unknown until then; status is an ApplyTrack status chosen by the history reader.
+ * so they stay unknown until then; status is an Onward status chosen by the history reader.
  */
 export type SourceRow = Record<string, unknown> & { status?: string };
 

@@ -31,7 +31,7 @@ type JobDetailsReply = {
 } | null;
 
 (() => {
-  const channel = "applytrack:jobstreet-applied-jobs";
+  const channel = "onward:jobstreet-applied-jobs";
   const origin = location.origin;
 
   function isAppliedJobsRequest(url: unknown) {
@@ -90,7 +90,7 @@ type JobDetailsReply = {
       if (job && /^\d+$/.test(String(job.id ?? ""))) {
         window.postMessage(
           {
-            type: "applytrack:jobstreet-details",
+            type: "onward:jobstreet-details",
             jobId: String(job.id),
             employmentType: job.workTypes?.label,
             salary: job.salary?.label,
@@ -101,7 +101,7 @@ type JobDetailsReply = {
       }
       const applicationId = data?.submitApplication?.applicationId;
       if (jobId && typeof applicationId === "string" && applicationId && !result?.errors?.length) {
-        window.postMessage({ type: "applytrack:jobstreet-submitted", jobId }, origin);
+        window.postMessage({ type: "onward:jobstreet-submitted", jobId }, origin);
       }
     }
   }

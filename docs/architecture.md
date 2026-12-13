@@ -1,10 +1,10 @@
 # Architecture
 
-ApplyTrack Local is a Manifest V3 Chrome extension with no server. Everything runs in four places inside Chrome, and they talk to each other only through `chrome.runtime` messages.
+Onward is a Manifest V3 Chrome extension with no server. Everything runs in four places inside Chrome, and they talk to each other only through `chrome.runtime` messages.
 
 ```text
- ApplyTrack pages                      Service worker                      Job board tabs
- (dashboard, popup,   vault-request    (src/background/)    APPLYTRACK_*   (content scripts,
+ Onward pages                      Service worker                      Job board tabs
+ (dashboard, popup,   vault-request    (src/background/)    ONWARD_*   (content scripts,
   vault, capture  ───────────────────▶  worker.ts  ◀────────────────────── src/job-boards/content/)
   panel; src/ui/)  ◀─── reply ───────   │                  ── reply ──▶
                                         │ serialize()
@@ -28,7 +28,7 @@ ApplyTrack Local is a Manifest V3 Chrome extension with no server. Everything ru
 
 ## Message flow
 
-### From ApplyTrack pages
+### From Onward pages
 
 Pages send `{ type: "vault-request", action, input }` (see `request()` in `src/ui/data.ts`). The worker accepts these only from its own pages (`isTrustedPage` in `worker.ts`) and hands them to `background/vault-actions.ts`, which looks the action up in tables grouped by what it needs:
 
@@ -43,7 +43,7 @@ Every vault action runs through `serialize()` in `vault-session.ts`, a queue tha
 
 ### From job board pages
 
-Content scripts send `APPLYTRACK_*` messages (a capture, a submitted application, a status update, an apply-flow step). Before anything else the worker checks the sender:
+Content scripts send `ONWARD_*` messages (a capture, a submitted application, a status update, an apply-flow step). Before anything else the worker checks the sender:
 
 1. It is this extension's content script, in a tab, in the top frame, on a supported board.
 2. `background/message-rules.ts` allows this message type from this page. This table is the boundary between web pages and the vault: any type or page missing from it is ignored.

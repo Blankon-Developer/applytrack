@@ -49,7 +49,7 @@ export async function readCapturePanel(
   const tabId = /^\d+$/.test(id ?? "") ? Number(id) : undefined;
   if (tabId === undefined || !Number.isSafeInteger(tabId)) throw new Error("Open Capture this job from the job tab.");
   const key = record && (await sessionKey());
-  if (!key) throw new Error("Unlock ApplyTrack to continue.");
+  if (!key) throw new Error("Unlock Onward to continue.");
   try {
     const draft = await readDraft(tabId);
     if (draft?.platform === "Glints" && !draft.jobUrl) {
